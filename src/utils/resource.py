@@ -106,30 +106,41 @@ class ModelResource(ABC):
         return queryset
 
     def patch_resource(self, obj):
+        from src.audit import record_log
+        mod = self.model.__name__.lower()
+        act = f"UPDATE_{self.model.__name__.upper()}"
         if self.has_change_permission(obj) and obj:
             obj, errors = self.schema(exclude=self.exclude_related_resource).load(request.json, instance=obj,
                                                                                   partial=True)
             if errors:
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 400, str(errors), failure_stage='SCHEMA_VALIDATION', entity_id=obj.id)
                 return {'error': True, 'message': str(errors)}, 400
 
             try:
                 db.session.commit()
             except IntegrityError:
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 400, 'Integrity Error while updating resource', failure_stage='DATABASE', entity_id=obj.id)
                 raise SQLIntegrityError(data={}, message='Integrity Error', operation='Adding Resource',
                                         status=400)
             except OperationalError:
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 400, 'Operational Error while updating resource', failure_stage='DATABASE', entity_id=obj.id)
                 raise SQlOperationalError(data={}, message='Operational Error', operation='Adding Resource',
                                           status=400)
+            record_log(mod, act, 'SUCCESS', 200, f"{self.model.__name__} updated successfully", entity_id=obj.id)
             return {'success': True, 'message': 'obj updated successfully',
                     'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only))
                         .dump(obj).data}, 200
 
+        record_log(mod, act, 'FAILED', 403, 'Forbidden Permission Denied To Change Resource', failure_stage='AUTH_OR_PERMISSION', entity_id=getattr(obj, 'id', None))
         return {'error': True, 'message': 'Forbidden Permission Denied To Change Resource'}, 403
 
     def update_resource(self):
+        from src.audit import record_log
+        mod = self.model.__name__.lower()
+        act = f"BULK_UPDATE_{self.model.__name__.upper()}"
         data = request.json if isinstance(request.json, list) else [request.json]
         objects = []
         for d in data:
@@ -137,46 +148,59 @@ class ModelResource(ABC):
             obj, errors = self.schema().load(d, instance=obj)
             if errors:
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 400, str(errors), failure_stage='SCHEMA_VALIDATION')
                 return {'error': True, 'message': str(errors)}, 400
 
             if not self.has_change_permission(obj):
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 403, 'Forbidden Permission Denied To Update Resource', failure_stage='AUTH_OR_PERMISSION', entity_id=getattr(obj, 'id', None))
                 return {'error': True, 'message': 'Forbidden Permission Denied To Add Resource'}, 403
             try:
                 db.session.commit()
                 objects.append(obj)
             except IntegrityError:
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 400, 'Integrity Error while updating resource', failure_stage='DATABASE')
                 raise SQLIntegrityError(data=d, message='Integrity Error', operation='Updating Resource', status=400)
             except OperationalError:
                 db.session.rollback()
+                record_log(mod, act, 'FAILED', 400, 'Operational Error while updating resource', failure_stage='DATABASE')
                 raise SQlOperationalError(data=d, message='Operational Error', operation='Updating Resource',
                                           status=400)
+        record_log(mod, act, 'SUCCESS', 201, f"{len(objects)} {self.model.__name__} record(s) updated")
         return {'success': True, 'message': 'Resource Updated successfully',
                 'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only))
                     .dump(objects, many=True).data}, 201
 
     def save_resource(self):
+        from src.audit import record_log
+        mod = self.model.__name__.lower()
+        act = f"CREATE_{self.model.__name__.upper()}"
         data = request.json if isinstance(request.json, list) else [request.json]
         objects, errors = self.schema().load(data, session=db.session, many=True)
         if errors:
             db.session.rollback()
+            record_log(mod, act, 'FAILED', 400, str(errors), failure_stage='SCHEMA_VALIDATION')
             return {'error': True, 'message': str(errors)}, 400
 
         if self.has_add_permission(objects):
             db.session.add_all(objects)
         else:
             db.session.rollback()
+            record_log(mod, act, 'FAILED', 403, 'Forbidden Permission Denied To Add Resource', failure_stage='AUTH_OR_PERMISSION')
             return {'error': True, 'message': 'Forbidden Permission Denied To Add Resource'}, 403
         try:
             db.session.commit()
         except IntegrityError as e:
             db.session.rollback()
-            print(e)
+            record_log(mod, act, 'FAILED', 400, 'Integrity Error (duplicate or invalid reference)', failure_stage='DATABASE')
             raise SQLIntegrityError(data=data, message='Integrity Error', operation='Adding Resource', status=400)
         except OperationalError:
             db.session.rollback()
+            record_log(mod, act, 'FAILED', 400, 'Operational Error while adding resource', failure_stage='DATABASE')
             raise SQlOperationalError(data=data, message='Operational Error', operation='Adding Resource', status=400)
+        first_id = objects[0].id if len(objects) == 1 else None
+        record_log(mod, act, 'SUCCESS', 201, f"{self.model.__name__} created successfully", entity_id=first_id)
         return {'success': True, 'message': 'Resource added successfully',
                 'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only))
                     .dump(objects, many=True).data}, 201

@@ -11,6 +11,7 @@ from flask_excel import make_response_from_records
 from .models import db
 from .blue_prints import bp
 from .resource import ModelResource, AssociationModelResource
+from .security import active_tenant_required
 from .exceptions import ResourceNotFound, SQLIntegrityError, SQlOperationalError, CustomException
 from .methods import BulkUpdate, List, Fetch, Create, Delete, Update
 
@@ -69,8 +70,11 @@ class BaseView(Resource):
     def add_method_decorator(self):
         self.method_decorators = []
         if self.resource.auth_required:
-            self.method_decorators.append(roles_required(*[i for i in self.resource.roles_required]))
-            self.method_decorators.append(roles_accepted(*[i for i in self.resource.roles_accepted]))
+            if self.resource.roles_required:
+                self.method_decorators.append(roles_required(*[i for i in self.resource.roles_required]))
+            if self.resource.roles_accepted:
+                self.method_decorators.append(roles_accepted(*[i for i in self.resource.roles_accepted]))
+            self.method_decorators.append(active_tenant_required)
             self.method_decorators.append(auth_token_required)
 
     def get(self, slug=None):
@@ -125,8 +129,13 @@ class BaseView(Resource):
         return make_response(jsonify(data), status)
 
     def patch(self, slug):
-        obj = self.resource.model.query.get(slug)
+        from src.audit import record_log
+        obj = self.resource.has_read_permission(
+            self.resource.model.query.filter(self.resource.model.id == slug)
+        ).first()
         if not obj:
+            mod = self.resource.model.__name__.lower()
+            record_log(mod, f"UPDATE_{mod.upper()}", 'FAILED', 404, 'Resource not found', failure_stage='NOT_FOUND', entity_id=slug)
             return make_response(jsonify({'error': True, 'message': 'Resource not found'}), 404)
         try:
             data, status = self.resource.patch_resource(obj)
@@ -137,16 +146,23 @@ class BaseView(Resource):
         return make_response(jsonify(data), status)
 
     def delete(self, slug):
-
-        obj = self.resource.model.query.get(slug)
+        from src.audit import record_log
+        mod = self.resource.model.__name__.lower()
+        act = f"DELETE_{mod.upper()}"
+        obj = self.resource.has_read_permission(
+            self.resource.model.query.filter(self.resource.model.id == slug)
+        ).first()
         if obj:
             if self.resource.has_delete_permission(obj):
                 db.session.delete(obj)
                 db.session.commit()
+                record_log(mod, act, 'SUCCESS', 204, f"{self.resource.model.__name__} deleted successfully", entity_id=slug)
                 return make_response(jsonify({}), 204)
             else:
+                record_log(mod, act, 'FAILED', 403, 'Forbidden Permission Denied To Delete Resource', failure_stage='AUTH_OR_PERMISSION', entity_id=slug)
                 return make_response(
                     jsonify({'error': True, 'message': 'Forbidden Permission Denied To Delete Resource'}), 403)
+        record_log(mod, act, 'FAILED', 404, 'Resource not found', failure_stage='NOT_FOUND', entity_id=slug)
         return make_response(jsonify({'error': True, 'message': 'Resource not found'}), 404)
 
 
@@ -166,8 +182,11 @@ class AssociationView(Resource):
     def add_method_decorator(self):
         self.method_decorators = []
         if self.resource.auth_required:
-            self.method_decorators.append(roles_required(*[i for i in self.resource.roles_required]))
-            self.method_decorators.append(roles_accepted(*[i for i in self.resource.roles_accepted]))
+            if self.resource.roles_required:
+                self.method_decorators.append(roles_required(*[i for i in self.resource.roles_required]))
+            if self.resource.roles_accepted:
+                self.method_decorators.append(roles_accepted(*[i for i in self.resource.roles_accepted]))
+            self.method_decorators.append(active_tenant_required)
             self.method_decorators.append(auth_token_required)
 
     def get(self, slug=None):
