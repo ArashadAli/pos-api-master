@@ -5,7 +5,7 @@ from src import db, BaseMixin, ReprMixin
 class Company(BaseMixin, db.Model, ReprMixin):
     name = db.Column(db.String(120), unique=True, nullable=False)
     code = db.Column(db.String(50), unique=True, nullable=False, index=True)
-    address = db.Column(db.Text, nullable=True)
+    address = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), nullable=False, default='ACTIVE')
 
     created_by = db.Column(

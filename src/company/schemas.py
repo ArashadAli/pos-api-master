@@ -3,9 +3,6 @@ from src import ma, BaseSchema
 from .models import Company
 
 
-SLUG_REGEX = r'^[a-z0-9]+(?:-[a-z0-9]+)*$'
-
-
 class CompanySchema(BaseSchema):
     class Meta:
         model = Company
@@ -13,14 +10,8 @@ class CompanySchema(BaseSchema):
 
     id = ma.String(dump_only=True)
     name = ma.String(required=True, validate=validate.Length(min=1, max=120))
-    code = ma.String(
-        required=True,
-        validate=[
-            validate.Length(min=1, max=50),
-            validate.Regexp(SLUG_REGEX, error='Code must be a lowercase slug (e.g. acme-foods)')
-        ]
-    )
-    address = ma.String(allow_none=True)
+    code = ma.String(dump_only=True)
+    address = ma.String(required=True, validate=validate.Length(min=1))
     status = ma.String(dump_only=True)
     created_by = ma.String(dump_only=True)
     created_on = ma.DateTime(dump_only=True)
@@ -29,14 +20,7 @@ class CompanySchema(BaseSchema):
 
 class CompanyOnboardSchema(ma.Schema):
     name = ma.String(required=True, validate=validate.Length(min=1, max=120))
-    code = ma.String(
-        required=True,
-        validate=[
-            validate.Length(min=1, max=50),
-            validate.Regexp(SLUG_REGEX, error='Code must be a lowercase slug (e.g. acme-foods)')
-        ]
-    )
-    address = ma.String(allow_none=True)
+    address = ma.String(required=True, validate=validate.Length(min=1))
 
     admin_name = ma.String(required=True, validate=validate.Length(min=1, max=55))
     admin_email = ma.Email(required=True)

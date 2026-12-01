@@ -48,6 +48,9 @@ class CompanyResource(ModelResource):
             return {'error': True, 'message': msg}, 403
 
         payload = dict(raw_payload)
+        payload.pop('code', None)
+        if 'address' in payload and isinstance(payload['address'], str):
+            payload['address'] = payload['address'].strip()
         if 'name' in payload and isinstance(payload['name'], str):
             payload['name'] = payload['name'].strip()
             existing = Company.query.filter(
@@ -56,17 +59,6 @@ class CompanyResource(ModelResource):
             ).first()
             if existing:
                 msg = f"Company with name '{payload['name']}' already exists"
-                record_log('company', 'UPDATE_COMPANY', 'FAILED', 400, msg, failure_stage='BUSINESS_RULE', entity_id=obj.id, payload=raw_payload, level='PLATFORM')
-                return {'error': True, 'message': msg}, 400
-
-        if 'code' in payload and isinstance(payload['code'], str):
-            payload['code'] = payload['code'].strip().lower()
-            existing = Company.query.filter(
-                func.lower(Company.code) == payload['code'],
-                Company.id != obj.id
-            ).first()
-            if existing:
-                msg = f"Company with code '{payload['code']}' already exists"
                 record_log('company', 'UPDATE_COMPANY', 'FAILED', 400, msg, failure_stage='BUSINESS_RULE', entity_id=obj.id, payload=raw_payload, level='PLATFORM')
                 return {'error': True, 'message': msg}, 400
 

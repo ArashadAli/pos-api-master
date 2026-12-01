@@ -84,10 +84,11 @@ class ModelResource(ABC):
     def apply_filters(self, queryset, **kwargs):
         for k, v in kwargs.items():
             array_key = k.split('__')
-            if array_key[0] == '' and array_key[1] in self.filters.keys():
+            if len(array_key) >= 3 and array_key[0] == '' and array_key[1] in self.filters.keys():
+                val = v if isinstance(v, list) else [v]
                 for operator in self.filters.get(array_key[1]):
                     if operator.op == array_key[2]:
-                        queryset = operator().prepare_queryset(queryset, self.model, array_key[1], v)
+                        queryset = operator().prepare_queryset(queryset, self.model, array_key[1], val)
 
         if '__distinct_by' in request.args:
             queryset = queryset.distinct(getattr(self.model, request.args['__distinct_by']))
@@ -295,10 +296,11 @@ class AssociationModelResource(ABC):
     def apply_filters(self, queryset, **kwargs):
         for k, v in kwargs.items():
             array_key = k.split('__')
-            if array_key[0] == '' and array_key[1] in self.filters.keys():
+            if len(array_key) >= 3 and array_key[0] == '' and array_key[1] in self.filters.keys():
+                val = v if isinstance(v, list) else [v]
                 for operator in self.filters.get(array_key[1]):
                     if operator.op == array_key[2]:
-                        queryset = operator().prepare_queryset(queryset, self.model, array_key[1], v)
+                        queryset = operator().prepare_queryset(queryset, self.model, array_key[1], val)
 
         return queryset
 
