@@ -120,6 +120,7 @@ class ModelResource(ABC):
 
             try:
                 db.session.commit()
+                self.after_object_update(obj)
             except IntegrityError:
                 db.session.rollback()
                 record_log(mod, act, 'FAILED', 400, 'Integrity Error while updating resource', failure_stage='DATABASE', entity_id=obj.id)
@@ -132,7 +133,7 @@ class ModelResource(ABC):
                                           status=400)
             record_log(mod, act, 'SUCCESS', 200, f"{self.model.__name__} updated successfully", entity_id=obj.id)
             return {'success': True, 'message': 'obj updated successfully',
-                    'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only))
+                    'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only) or None)
                         .dump(obj).data}, 200
 
         record_log(mod, act, 'FAILED', 403, 'Forbidden Permission Denied To Change Resource', failure_stage='AUTH_OR_PERMISSION', entity_id=getattr(obj, 'id', None))
@@ -170,7 +171,7 @@ class ModelResource(ABC):
                                           status=400)
         record_log(mod, act, 'SUCCESS', 201, f"{len(objects)} {self.model.__name__} record(s) updated")
         return {'success': True, 'message': 'Resource Updated successfully',
-                'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only))
+                'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only) or None)
                     .dump(objects, many=True).data}, 201
 
     def save_resource(self):
@@ -178,6 +179,7 @@ class ModelResource(ABC):
         mod = self.model.__name__.lower()
         act = f"CREATE_{self.model.__name__.upper()}"
         data = request.json if isinstance(request.json, list) else [request.json]
+        data = self.before_object_save(data)
         objects, errors = self.schema().load(data, session=db.session, many=True)
         if errors:
             db.session.rollback()
@@ -192,10 +194,12 @@ class ModelResource(ABC):
             return {'error': True, 'message': 'Forbidden Permission Denied To Add Resource'}, 403
         try:
             db.session.commit()
+            self.after_object_save(objects)
+
         except IntegrityError as e:
             db.session.rollback()
             record_log(mod, act, 'FAILED', 400, 'Integrity Error (duplicate or invalid reference)', failure_stage='DATABASE')
-            raise SQLIntegrityError(data=data, message='Integrity Error', operation='Adding Resource', status=400)
+            raise SQLIntegrityError(data=data, message=str(e), operation='Adding Resource', status=400)
         except OperationalError:
             db.session.rollback()
             record_log(mod, act, 'FAILED', 400, 'Operational Error while adding resource', failure_stage='DATABASE')
@@ -203,7 +207,7 @@ class ModelResource(ABC):
         first_id = objects[0].id if len(objects) == 1 else None
         record_log(mod, act, 'SUCCESS', 201, f"{self.model.__name__} created successfully", entity_id=first_id)
         return {'success': True, 'message': 'Resource added successfully',
-                'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only))
+                'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only) or None)
                     .dump(objects, many=True).data}, 201
 
     @abstractmethod
@@ -221,6 +225,18 @@ class ModelResource(ABC):
     @abstractmethod
     def has_add_permission(self, obj) -> bool:
         return True
+    
+    def after_object_save(self, objects) -> None:
+        pass
+
+    def after_object_update(self, objects) -> None:
+        pass
+
+    def after_object_delete(self, objects) -> None:
+        pass
+
+    def before_object_save(self, data) -> None:
+        pass
 
 
 class AssociationModelResource(ABC):

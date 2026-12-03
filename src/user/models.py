@@ -47,3 +47,4 @@ class User(BaseMixin, db.Model, UserMixin, ReprMixin):
 class Permission(BaseMixin, db.Model, ReprMixin):
     name = db.Column(db.String(80), unique=True, nullable=False)
     description = db.Column(db.String(255))
+

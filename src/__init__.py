@@ -8,6 +8,7 @@ from .company import schemas
 from .user import schemas
 from .audit import schemas
 from .company import views
+from .company import task
 from .user import views
 from .audit import views
 from .utils.security import security

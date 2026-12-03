@@ -27,7 +27,7 @@ def active_tenant_required(fn):
             msg = 'User account is inactive'
             _log_auth_block(msg, 403)
             return make_response(jsonify({'error': True, 'message': msg}), 403)
-        if current_user.company_id and (not current_user.company or current_user.company.status != 'ACTIVE'):
+        if current_user.company_id and (not current_user.company or not current_user.company.status):
             msg = 'Company is inactive'
             _log_auth_block(msg, 403)
             return make_response(jsonify({'error': True, 'message': msg}), 403)
