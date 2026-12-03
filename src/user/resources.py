@@ -1,5 +1,5 @@
 from flask_security import current_user
-from sqlalchemy import false
+from sqlalchemy import false, or_
 from src.utils import ModelResource, operators as ops, AssociationModelResource
 from .schemas import User, UserSchema, Role, RoleSchema, UserRole, UserRoleSchema, Permission, PermissionSchema
 
@@ -55,8 +55,20 @@ class PermissionResource(ModelResource):
 
     auth_required = True
 
+    filters = {
+        'name': [ops.Equal, ops.Contains],
+        'module': [ops.Equal, ops.In],
+        'level': [ops.Equal],
+    }
+
+    order_by = ['module', 'name', 'id']
+
     def has_read_permission(self, qs):
-        return qs
+        if current_user.has_role('super_admin'):
+            return qs
+        if current_user.company_id:
+            return qs.filter(Permission.level == 'COMPANY')
+        return qs.filter(false())
 
     def has_change_permission(self, obj):
         return False
@@ -74,8 +86,26 @@ class RoleResource(ModelResource):
 
     auth_required = True
 
+    filters = {
+        'name': [ops.Equal, ops.Contains],
+        'scope': [ops.Equal],
+        'is_system': [ops.Boolean],
+        'id': [ops.Equal],
+    }
+
+    order_by = ['name', 'scope', 'id']
+
     def has_read_permission(self, qs):
-        return qs
+        if current_user.has_role('super_admin'):
+            return qs
+        if current_user.company_id:
+            return qs.filter(
+                or_(
+                    Role.company_id == current_user.company_id,
+                    (Role.company_id.is_(None) & (Role.name == 'company_admin'))
+                )
+            )
+        return qs.filter(false())
 
     def has_change_permission(self, obj):
         return False

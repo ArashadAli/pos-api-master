@@ -43,9 +43,13 @@ def create_super_admin(email, password, name, mobile):
     """Create (or update) a confirmed 'super_admin' user for ODMS."""
     from flask_security.utils import encrypt_password
     from src.utils.security import user_data_store
-    from src.user.models import User
+    from src.user.models import User, Role
 
-    role = user_data_store.find_or_create_role(name='super_admin', description='Platform Super Admin')
+    role = Role.query.filter_by(name='super_admin', company_id=None).first()
+    if role is None:
+        role = Role(name='super_admin', description='Platform Super Admin', is_system=True, scope='GLOBAL')
+        db.session.add(role)
+        db.session.flush()
 
     user = User.query.filter_by(email=email).first()
     if user is None:
@@ -60,6 +64,18 @@ def create_super_admin(email, password, name, mobile):
 
     db.session.commit()
     print(f"Super Admin '{email}' ready.")
+
+
+@app.cli.command("seed-rbac")
+def seed_rbac_command():
+    """Seed ODMS permissions catalogue and attach permissions to system roles."""
+    from src.user.task import seed_rbac
+    summary = seed_rbac()
+    print(
+        f"Seeded {summary['permissions']} permissions "
+        f"(super_admin={summary['super_admin_permissions']}, "
+        f"company_admin={summary['company_admin_permissions']})."
+    )
 
 
 if __name__ == "__main__":

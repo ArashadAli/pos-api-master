@@ -10,7 +10,7 @@ class CompanySchema(BaseSchema):
 
     id = ma.String(dump_only=True)
     name = ma.String(required=True, validate=validate.Length(min=1, max=120))
-    # code = ma.String(dump_only=True)
+    code = ma.String(dump_only=True)
     address = ma.String(required=True, validate=validate.Length(min=1))
     status = ma.Boolean()
     created_by = ma.String(dump_only=True)

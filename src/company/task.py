@@ -25,9 +25,14 @@ def generate_company_code(company_name):
 
 
 def attach_company_admin(company, admin_data, created_by=None):
-    company_admin_role = Role.query.filter_by(name='company_admin').first()
+    company_admin_role = Role.query.filter_by(name='company_admin', company_id=None).first()
     if company_admin_role is None:
-        company_admin_role = Role(name='company_admin', description='Company Admin')
+        company_admin_role = Role(
+            name='company_admin',
+            description='Company Admin',
+            is_system=True,
+            scope='COMPANY'
+        )
         db.session.add(company_admin_role)
 
     admin_user = User(

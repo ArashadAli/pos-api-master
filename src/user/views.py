@@ -9,25 +9,6 @@ from .resources import UserResource, UserRoleResource, RoleResource, PermissionR
 from .models import User
 
 
-PLATFORM_PERMISSIONS = [
-    'view_dashboard',
-    'view_company',
-    'add_company',
-    'change_company',
-    'change_company_status',
-    'view_log',
-]
-
-COMPANY_ADMIN_PERMISSIONS = [
-    'view_dashboard',
-    'view_role', 'add_role', 'change_role',
-    'view_user', 'add_user', 'change_user', 'change_user_status', 'assign_user_manager',
-    'view_store', 'add_store', 'change_store', 'change_store_status', 'assign_store_user',
-    'view_rider', 'add_rider', 'change_rider', 'change_rider_status', 'map_rider_store',
-    'view_log',
-]
-
-
 @api.register()
 class UserView(BaseView):
 
@@ -119,20 +100,7 @@ def login():
 @active_tenant_required
 def get_me():
     role_obj = current_user.roles[0] if current_user.roles else None
-    role_name = role_obj.name if role_obj else None
-
-    if role_name == 'super_admin':
-        scope = 'GLOBAL'
-        permissions = PLATFORM_PERMISSIONS
-        is_system = True
-    elif role_name == 'company_admin':
-        scope = 'COMPANY'
-        permissions = COMPANY_ADMIN_PERMISSIONS
-        is_system = True
-    else:
-        scope = getattr(role_obj, 'scope', 'COMPANY') if role_obj else 'COMPANY'
-        permissions = ['view_dashboard', 'view_log']
-        is_system = False
+    permissions = [p.name for p in role_obj.permissions] if role_obj else []
 
     company_data = None
     if current_user.company_id and current_user.company:
@@ -153,10 +121,10 @@ def get_me():
             'company_id': current_user.company_id,
             'company': company_data,
             'role': {
-                'id': role_obj.id if role_obj else None,
-                'name': role_name,
-                'scope': scope,
-                'is_system': is_system,
+                'id': role_obj.id,
+                'name': role_obj.name,
+                'scope': role_obj.scope,
+                'is_system': role_obj.is_system,
             } if role_obj else None,
             'permissions': permissions,
             'store_ids': list(getattr(current_user, 'store_ids', []) or []),
