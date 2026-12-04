@@ -17,11 +17,11 @@ class CompanyResource(ModelResource):
     filters = {
         'name': [ops.Equal, ops.Contains],
         'code': [ops.Equal, ops.Contains],
-        'status': [ops.Boolean],
+        'is_active': [ops.Boolean],
         'id': [ops.Equal],
     }
 
-    order_by = ['name', 'code', 'status', 'created_on', 'id']
+    order_by = ['name', 'code', 'is_active', 'created_on', 'id', 'address']
 
     def has_read_permission(self, qs):
         if current_user.has_role('super_admin'):

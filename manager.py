@@ -66,17 +66,5 @@ def create_super_admin(email, password, name, mobile):
     print(f"Super Admin '{email}' ready.")
 
 
-@app.cli.command("seed-rbac")
-def seed_rbac_command():
-    """Seed ODMS permissions catalogue and attach permissions to system roles."""
-    from src.user.task import seed_rbac
-    summary = seed_rbac()
-    print(
-        f"Seeded {summary['permissions']} permissions "
-        f"(super_admin={summary['super_admin_permissions']}, "
-        f"company_admin={summary['company_admin_permissions']})."
-    )
-
-
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)

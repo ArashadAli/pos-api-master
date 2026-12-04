@@ -14,12 +14,12 @@ CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 def generate_company_code(company_name):
     words = re.findall(r'[A-Za-z0-9]+', company_name or '')
-    initials = ''.join(word[0].upper() for word in words)[:10] or 'C'
-    date_part = datetime.utcnow().strftime('%d%y')
+    first_word = (words[0].upper() if words else 'COMP')[:25]
+    date_part = datetime.utcnow().strftime('%Y-%m')
 
     while True:
         suffix = ''.join(secrets.choice(CODE_ALPHABET) for _ in range(4))
-        candidate = f"{initials}{date_part}-{suffix}"
+        candidate = f"{date_part}-{suffix}-{first_word}"
         if not Company.query.filter_by(code=candidate).first():
             return candidate
 
@@ -64,8 +64,8 @@ def get_company_stats(year_param=None):
             selected_year = current_year
 
     total = Company.query.count()
-    active = Company.query.filter_by(status=True).count()
-    inactive = Company.query.filter_by(status=False).count()
+    active = Company.query.filter_by(is_active=True).count()
+    inactive = Company.query.filter_by(is_active=False).count()
 
     current_month_count = Company.query.filter(
         extract('year', Company.created_on) == current_year,

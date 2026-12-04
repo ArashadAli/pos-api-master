@@ -12,7 +12,7 @@ class CompanySchema(BaseSchema):
     name = ma.String(required=True, validate=validate.Length(min=1, max=120))
     code = ma.String(dump_only=True)
     address = ma.String(required=True, validate=validate.Length(min=1))
-    status = ma.Boolean()
+    is_active = ma.Boolean()
     created_by = ma.String(dump_only=True)
     created_on = ma.DateTime(dump_only=True)
     updated_on = ma.DateTime(dump_only=True)

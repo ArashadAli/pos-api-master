@@ -73,7 +73,7 @@ def login():
         record_log('auth', 'LOGIN', 'FAILED', 403, msg, failure_stage='BUSINESS_RULE', payload=data, level=target_level, company_id=target_company_id, actor=user)
         return make_response(jsonify({'error': True, 'message': 'User account is inactive'}), 403)
 
-    if user.company_id and (not user.company or not user.company.status):
+    if user.company_id and (not user.company or not user.company.is_active):
         msg = f"Blocked login for '{user.email}' because company is INACTIVE"
         record_log('auth', 'LOGIN', 'FAILED', 403, msg, failure_stage='BUSINESS_RULE', payload=data, level='COMPANY', company_id=user.company_id, actor=user)
         return make_response(jsonify({'error': True, 'message': 'Company is inactive'}), 403)
@@ -108,7 +108,7 @@ def get_me():
             'id': current_user.company.id,
             'name': current_user.company.name,
             'code': current_user.company.code,
-            'status': current_user.company.status,
+            'is_active': current_user.company.is_active,
         }
 
     return make_response(jsonify({

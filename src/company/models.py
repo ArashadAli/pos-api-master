@@ -6,7 +6,7 @@ class Company(BaseMixin, db.Model, ReprMixin):
     name = db.Column(db.String(120), unique=True, nullable=False)
     code = db.Column(db.String(50), unique=True, nullable=False, index=True)
     address = db.Column(db.Text, nullable=False)
-    status = db.Column(db.Boolean(), nullable=False, default=True)
+    is_active = db.Column(db.Boolean(), nullable=False, default=True)
 
     created_by = db.Column(
         UUID(as_uuid=False),
