@@ -6,7 +6,7 @@ from src import db, BaseMixin, ReprMixin
 
 
 class UserRole(BaseMixin, db.Model):
-    user_id = db.Column(UUID(as_uuid=False), db.ForeignKey('user.id', ondelete='CASCADE'), index=True, nullable=False)
+    user_id = db.Column(UUID(as_uuid=False), db.ForeignKey('user.id', ondelete='CASCADE'), index=True, nullable=False, unique=True)
     role_id = db.Column(UUID(as_uuid=False), db.ForeignKey('role.id', ondelete='CASCADE'), index=True, nullable=False)
 
     user = db.relationship('User', foreign_keys=[user_id])

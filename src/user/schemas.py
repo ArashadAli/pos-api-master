@@ -1,20 +1,38 @@
+from marshmallow import post_load, validate
+from flask_security.utils import encrypt_password
 from src import ma, BaseSchema
 from .models import User, Role, Permission, UserRole, RolePermission
+from .task import validate_and_get_role_permissions, validate_and_get_assignable_role
 
 
 class UserSchema(BaseSchema):
     class Meta:
         model = User
-        exclude = ('updated_on', 'password', 'company')
+        exclude = ('updated_on', 'company')
 
     id = ma.String(dump_only=True)
     email = ma.Email(required=True)
-    name = ma.String(required=True)
-    mobile_number = ma.String(required=True)
+    name = ma.String(required=True, validate=validate.Length(min=1, max=55, error='Name must be between 1 and 55 characters'))
+    mobile_number = ma.String(required=True, validate=validate.Length(min=7, max=15, error='Mobile number must be between 7 and 15 digits'))
+    password = ma.String(required=True, load_only=True, validate=validate.Length(min=6, max=20, error='Password must be between 6 and 20 characters'))
+    active = ma.Boolean()
     company_id = ma.String(dump_only=True)
     created_by = ma.String(dump_only=True)
     roles = ma.Nested('RoleSchema', many=True, dump_only=True, only=('id', 'name', 'scope', 'is_system'))
+    role_id = ma.String(load_only=True, required=True)
 
+    @post_load
+    def make_instance(self, data, **kwargs):
+        raw_password = data.pop('password', None)
+        role_id = data.pop('role_id', None)
+        role = validate_and_get_assignable_role(role_id) if role_id is not None else None
+        user = super(UserSchema, self).make_instance(data, **kwargs)
+        if raw_password:
+            user.password = encrypt_password(raw_password)
+        
+        if role is not None:
+            user.roles = [role]
+        return user
 
 class RoleSchema(BaseSchema):
     class Meta:
@@ -22,11 +40,25 @@ class RoleSchema(BaseSchema):
         exclude = ('updated_on', 'created_on', 'users')
 
     id = ma.String(dump_only=True)
-    name = ma.String(required=True)
+    name = ma.String(required=True, validate = validate.Length(min=1, max=80))
+    description = ma.String(allow_none=True)
     company_id = ma.String(dump_only=True)
     is_system = ma.Boolean(dump_only=True)
-    scope = ma.String()
+    scope = ma.String(
+        required=True,
+        validate=validate.OneOf(['COMPANY', 'STORE'], error='Scope must be COMPANY or STORE')
+    )
     permissions = ma.Nested('PermissionSchema', many=True, dump_only=True)
+    permission_ids=ma.List(ma.String(), load_only=True, required=True, validate=validate.Length(min=1, error='At least one permission is required'))
+
+    @post_load
+    def make_instance(self, data, **kwargs):
+        permission_ids = data.pop('permission_ids', None)
+        perms = validate_and_get_role_permissions(permission_ids) if permission_ids is not None else None
+        role = super(RoleSchema, self).make_instance(data, **kwargs)
+        if perms is not None:
+            role.permissions = perms
+        return role
 
 
 class UserRoleSchema(BaseSchema):

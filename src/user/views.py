@@ -3,7 +3,7 @@ from flask_security.utils import verify_and_update_password, login_user, logout_
 from flask import request, jsonify, make_response
 from src import BaseView, AssociationView, api, bp
 from src.audit import record_log
-from src.utils.methods import List
+from src.utils.methods import List, Fetch, Create, Update, Delete
 from src.utils.security import active_tenant_required
 from .resources import UserResource, UserRoleResource, RoleResource, PermissionResource
 from .models import User
@@ -11,6 +11,7 @@ from .models import User
 
 @api.register()
 class UserView(BaseView):
+    api_methods = [List, Fetch, Create, Update]
 
     @classmethod
     def get_resource(cls):
@@ -20,7 +21,7 @@ class UserView(BaseView):
 @api.register()
 class RoleView(BaseView):
 
-    api_methods = [List]
+    api_methods = [List, Fetch, Create, Update, Delete]
 
     @classmethod
     def get_resource(cls):

@@ -17,6 +17,31 @@ def _log_auth_block(message, http_status):
     )
 
 
+def get_user_role(user = None):
+    target_user = user or current_user
+    if not target_user or not getattr(target_user, 'is_authenticated', False):
+        return None
+    
+    return target_user.roles[0] if getattr(target_user, 'roles', None) else None
+
+
+def get_user_permissions(user = None):
+    role = get_user_role(user)
+    if not role:
+        return set()
+    
+    return {p.name for p in role.permissions}
+
+
+def has_permission(permission_name, user = None):
+    return permission_name in get_user_permissions(user)
+
+
+def get_user_scope(user = None):
+    role = get_user_role(user)
+    return role.scope if role else None
+
+
 def active_tenant_required(fn):
     """Blocks deactivated users and users belonging to an INACTIVE company with 403."""
     @wraps(fn)
