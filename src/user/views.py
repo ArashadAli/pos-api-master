@@ -1,12 +1,13 @@
 from flask_security import auth_token_required, current_user
 from flask_security.utils import verify_and_update_password, login_user, logout_user
 from flask import request, jsonify, make_response
-from src import BaseView, AssociationView, api, bp
+from src import BaseView, AssociationView, api, bp, db
 from src.audit import record_log
 from src.utils.methods import List, Fetch, Create, Update, Delete
-from src.utils.security import active_tenant_required
+from src.utils.security import active_tenant_required, has_permission
 from .resources import UserResource, UserRoleResource, RoleResource, PermissionResource
-from .models import User
+from .models import User, Permission, Role, UserRole
+from sqlalchemy import func
 
 
 @api.register()
@@ -141,3 +142,19 @@ def logout():
     return resp
 
 
+@bp.route('/role/user-counts', methods=['GET'])
+@auth_token_required
+@active_tenant_required
+def get_user_counts_by_role():
+    if not (current_user.has_role('super_admin') or has_permission('view_role')):
+        return make_response(jsonify({'error': True, 'message':'Forbidden'}), 403)
+    
+    query = (db.session.query(UserRole.role_id, func.count(User.id)).join(User, User.id == UserRole.user_id))
+    if current_user.company_id:
+        query = query.filter(User.company_id == current_user.company_id)
+    
+    rows = query.group_by(UserRole.role_id).all()
+    counts = {str(role_id): int(count) for role_id, count in rows}
+    return make_response(jsonify({'success': True, 'data': counts}), 200)
+    
+    

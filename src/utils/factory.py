@@ -7,7 +7,7 @@ def create_app(package_name, config, blueprints=None, extensions=None):
     app.url_map.strict_slashes = False
     app.config.from_object(config)
     config.init_app(app)
-    CORS(app, supports_credentials=True, origins=["http://localhost:4200"])
+    CORS(app, supports_credentials=True, origins=["http://localhost:4200","*"])
     if blueprints:
         for bp in blueprints:
             app.register_blueprint(bp)

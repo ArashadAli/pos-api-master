@@ -2,7 +2,7 @@ from marshmallow import post_load, validate
 from flask_security.utils import encrypt_password
 from src import ma, BaseSchema
 from .models import User, Role, Permission, UserRole, RolePermission
-from .task import validate_and_get_role_permissions, validate_and_get_assignable_role
+from .task import validate_and_get_role_permissions, validate_and_get_assignable_role, validate_manager_id
 
 
 class UserSchema(BaseSchema):
@@ -17,6 +17,8 @@ class UserSchema(BaseSchema):
     password = ma.String(required=True, load_only=True, validate=validate.Length(min=6, max=20, error='Password must be between 6 and 20 characters'))
     active = ma.Boolean()
     company_id = ma.String(dump_only=True)
+    manager_id = ma.String(allow_none=True)
+    manager = ma.Nested('UserSchema', many=False, dump_only=True, only=('id', 'name', 'email'))
     created_by = ma.String(dump_only=True)
     roles = ma.Nested('RoleSchema', many=True, dump_only=True, only=('id', 'name', 'scope', 'is_system'))
     role_id = ma.String(load_only=True, required=True)
@@ -26,6 +28,9 @@ class UserSchema(BaseSchema):
         raw_password = data.pop('password', None)
         role_id = data.pop('role_id', None)
         role = validate_and_get_assignable_role(role_id) if role_id is not None else None
+        if 'manager_id' in data:
+            target_id = self.instance.id if self.instance else None
+            data['manager_id'] = validate_manager_id(data['manager_id'], target_user_id=target_id)
         user = super(UserSchema, self).make_instance(data, **kwargs)
         if raw_password:
             user.password = encrypt_password(raw_password)

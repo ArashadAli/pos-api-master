@@ -1,7 +1,7 @@
 from flask_security import current_user
 from marshmallow import ValidationError
 from src.utils.security import get_user_permissions
-from .models import Permission, Role
+from .models import Permission, Role, User
 
 
 def validate_and_get_role_permissions(permission_ids):
@@ -47,3 +47,20 @@ def validate_and_get_assignable_role(role_id):
             raise ValidationError('Cannot assign a role with permissions you do not hold.')
         
     return role
+
+
+def validate_manager_id(manager_id, target_user_id=None):
+    if not manager_id:
+        return None
+
+    if target_user_id and str(manager_id) == str(target_user_id):
+        raise ValidationError('A user cannot be their own manager.')
+
+    manager = User.query.get(manager_id)
+    if not manager:
+        raise ValidationError('Invalid manager_id.')
+
+    if manager.company_id != current_user.company_id:
+        raise ValidationError('Manager must belong to the same company.')
+
+    return manager.id

@@ -20,6 +20,7 @@ class UserResource(ModelResource):
         'name': [ops.Equal, ops.Contains],
         'email': [ops.Equal, ops.Contains],
         'active': [ops.Boolean],
+        'manager_id': [ops.Equal],
         'id': [ops.Equal],
     }
 
@@ -42,7 +43,10 @@ class UserResource(ModelResource):
         
         if set(payload.keys()) == {'active'}:
             return has_permission('change_user_status')
-        
+
+        if set(payload.keys()) == {'manager_id'}:
+            return has_permission('assign_user_manager') or has_permission('change_user')
+
         if 'active' in payload and not has_permission('change_user_status'):
             return False
         
