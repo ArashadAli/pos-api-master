@@ -23,6 +23,8 @@ class CompanySchema(BaseSchema):
     admin_mobile = ma.String(load_only=True, required=True, validate=validate.Length(min=7, max=20))
     admin_password = ma.String(load_only=True, required=True, validate=validate.Length(min=6, max=128))
 
+    
+
     @post_load
     def make_instance(self, data, **kwargs):
         admin_data = {

@@ -15,6 +15,7 @@ class UserSchema(BaseSchema):
     name = ma.String(required=True, validate=validate.Length(min=1, max=55, error='Name must be between 1 and 55 characters'))
     mobile_number = ma.String(required=True, validate=validate.Length(min=7, max=15, error='Mobile number must be between 7 and 15 digits'))
     password = ma.String(required=True, load_only=True, validate=validate.Length(min=6, max=20, error='Password must be between 6 and 20 characters'))
+    created_on = ma.DateTime(dump_only=True)
     active = ma.Boolean()
     company_id = ma.String(dump_only=True)
     manager_id = ma.String(allow_none=True)

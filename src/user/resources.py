@@ -13,7 +13,7 @@ class UserResource(ModelResource):
 
     auth_required = True
 
-    optional = ('current_login_at', 'current_login_ip', 'created_on',
+    optional = ('current_login_at', 'current_login_ip',
                 'last_login_at', 'last_login_ip', 'login_count', 'confirmed_at')
 
     filters = {
