@@ -57,7 +57,7 @@ class User(BaseMixin, db.Model, UserMixin, ReprMixin):
     manager_id = db.Column(UUID(as_uuid=False), db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
     created_by = db.Column(UUID(as_uuid=False), db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
 
-    company = db.relationship('Company', foreign_keys=[company_id], backref=db.backref('users', lazy='dynamic'))
+    company = db.relationship('Company', foreign_keys=[company_id], backref='users')
     manager = db.relationship('User', remote_side='User.id', foreign_keys=[manager_id])
     roles = db.relationship('Role', back_populates='users', secondary='user_role')
 

@@ -42,6 +42,13 @@ def get_user_scope(user = None):
     return role.scope if role else None
 
 
+def get_user_store_ids(user = None):
+    target_user = user or current_user
+    if not target_user or not getattr(target_user, 'is_authenticated', False):
+        return []
+    return [s.id for s in getattr(target_user, 'stores', []) or []]
+
+
 def active_tenant_required(fn):
     """Blocks deactivated users and users belonging to an INACTIVE company with 403."""
     @wraps(fn)

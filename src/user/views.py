@@ -4,7 +4,7 @@ from flask import request, jsonify, make_response
 from src import BaseView, AssociationView, api, bp, db
 from src.audit import record_log
 from src.utils.methods import List, Fetch, Create, Update, Delete
-from src.utils.security import active_tenant_required, has_permission
+from src.utils.security import active_tenant_required, has_permission, get_user_store_ids
 from .resources import UserResource, UserRoleResource, RoleResource, PermissionResource
 from .models import User, Permission, Role, UserRole
 from sqlalchemy import func
@@ -129,7 +129,7 @@ def get_me():
                 'is_system': role_obj.is_system,
             } if role_obj else None,
             'permissions': permissions,
-            'store_ids': list(getattr(current_user, 'store_ids', []) or []),
+            'store_ids': get_user_store_ids(current_user),
         }
     }), 200)
 

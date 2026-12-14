@@ -2,11 +2,10 @@ import calendar
 import re
 import secrets
 from datetime import datetime
-from flask_security.utils import encrypt_password
 from sqlalchemy import extract, func
 
 from src import db
-from src.user.models import User, Role
+from src.user.models import Role
 from .models import Company
 
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -24,7 +23,10 @@ def generate_company_code(company_name):
             return candidate
 
 
-def create_company_admin(company, admin_data, created_by=None):
+def prepare_company_admins(company, created_by=None):
+    if not company.users:
+        return
+
     company_admin_role = Role.query.filter_by(name='company_admin', company_id=None).first()
     if company_admin_role is None:
         company_admin_role = Role(
@@ -35,18 +37,12 @@ def create_company_admin(company, admin_data, created_by=None):
         )
         db.session.add(company_admin_role)
 
-    admin_user = User(
-        email=admin_data['admin_email'].strip().lower(),
-        name=admin_data['admin_name'].strip(),
-        mobile_number=admin_data['admin_mobile'].strip(),
-        password=encrypt_password(admin_data['admin_password']),
-        active=True,
-        confirmed_at=datetime.utcnow(),
-        created_by=created_by,
-    )
-    admin_user.roles.append(company_admin_role)
-    company.users.append(admin_user)
-    return admin_user
+    now = datetime.utcnow()
+    for admin_user in company.users:
+        admin_user.active = True
+        admin_user.confirmed_at = now
+        admin_user.created_by = created_by
+        admin_user.roles = [company_admin_role]
 
 
 def get_company_stats(year_param=None):

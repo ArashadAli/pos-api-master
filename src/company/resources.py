@@ -4,7 +4,7 @@ from sqlalchemy import false
 from src.utils import ModelResource, operators as ops
 from .models import Company
 from .schemas import CompanySchema
-from .task import generate_company_code, create_company_admin
+from .task import generate_company_code, prepare_company_admins
 
 
 class CompanyResource(ModelResource):
@@ -40,9 +40,7 @@ class CompanyResource(ModelResource):
         for obj in objects:
             obj.code = generate_company_code(obj.name)
             obj.created_by = current_user.id
-            admin_data = getattr(obj, '_admin_data', None)
-            if admin_data:
-                create_company_admin(obj, admin_data, created_by=current_user.id)
+            prepare_company_admins(obj, created_by=current_user.id)
         return True
 
     def before_object_save(self, data):

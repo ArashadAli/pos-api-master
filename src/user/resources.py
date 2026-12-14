@@ -66,13 +66,6 @@ class UserResource(ModelResource):
         return True
 
     def before_object_save(self, data):
-        for obj in data:
-            if isinstance(obj.get('name'), str):
-                obj['name'] = obj['name'].strip()
-            if isinstance(obj.get('email'), str):
-                obj['email'] = obj['email'].strip().lower()
-            if isinstance(obj.get('mobile_number'), str):
-                obj['mobile_number'] = obj['mobile_number'].strip()
         return data
 
 

@@ -1,0 +1,53 @@
+from marshmallow import validate
+from src import ma, BaseSchema
+from .models import Store, UserStore
+
+
+class StoreSchema(BaseSchema):
+    class Meta:
+        model = Store
+        exclude = ('company', 'creator')
+
+    id = ma.String(dump_only=True)
+    company_id = ma.String(dump_only=True)
+    name = ma.String(
+        required=True,
+        validate=validate.Length(min=1, max=60, error='Store name must be between 1 and 60 characters')
+    )
+    category = ma.String(
+        required=True,
+        validate=validate.Length(min=1, max=60, error='Store category must be between 1 and 60 characters')
+    )
+    contact_number = ma.String(
+        required=True,
+        validate=validate.Length(min=7, max=20, error='Contact number must be between 7 and 20 characters')
+    )
+    email = ma.Email(allow_none=True)
+    full_address = ma.String(
+        required=True,
+        validate=validate.Length(min=1, error='Full address is required')
+    )
+    code = ma.String(dump_only=True)
+    is_active = ma.Boolean()
+    created_by = ma.String(dump_only=True)
+    created_on = ma.DateTime(dump_only=True)
+    updated_on = ma.DateTime(dump_only=True)
+
+    users = ma.Nested(
+        'UserSchema',
+        many=True,
+        dump_only=True,
+        only=('id', 'name', 'email', 'active')
+    )
+
+
+class UserStoreSchema(BaseSchema):
+    class Meta:
+        model = UserStore
+        exclude = ('created_on', 'updated_on')
+
+    id = ma.String(dump_only=True)
+    user_id = ma.String(required=True)
+    store_id = ma.String(required=True)
+    user = ma.Nested('UserSchema', many=False, dump_only=True, only=('id', 'name', 'email', 'active'))
+    store = ma.Nested('StoreSchema', many=False, dump_only=True, only=('id', 'name', 'code', 'is_active'))
