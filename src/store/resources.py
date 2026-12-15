@@ -47,7 +47,7 @@ class StoreResource(ModelResource):
 
         for obj in objects:
             obj.company_id = current_user.company_id
-            obj.code = generate_store_code(obj.name, current_user.company_id)
+            obj.code = generate_store_code(obj.name)
             obj.created_by = current_user.id
         return True
 
@@ -71,14 +71,6 @@ class StoreResource(ModelResource):
         return False
     
     def before_object_save(self, data):
-        if isinstance(data, dict):
-            for key in ('name', 'category', 'contact_number', 'full_address'):
-                if isinstance(data.get(key), str):
-                    data[key] = data[key].strip()
-            if 'email' in data:
-                if isinstance(data['email'], str):
-                    cleaned = data['email'].strip().lower()
-                    data['email'] = cleaned if cleaned else None
         return data
 
 
@@ -124,7 +116,15 @@ class UserStoreResource(AssociationModelResource):
         return user_company == current_user.company_id and store_company == current_user.company_id
 
     def has_delete_permission(self, obj, data):
-        return False
+        if not (current_user.company_id and has_permission('assign_store_user')):
+            return False
+
+        if get_user_scope() == 'STORE' and obj.store_id not in get_user_store_ids():
+            return False
+
+        user_company = User.query.with_entities(User.company_id).filter(User.id == obj.user_id).scalar()
+        store_company = Store.query.with_entities(Store.company_id).filter(Store.id == obj.store_id).scalar()
+        return user_company == current_user.company_id and store_company == current_user.company_id
 
     def has_change_permission(self, obj, data):
         return False

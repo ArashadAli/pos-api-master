@@ -9,7 +9,7 @@ from .models import Store
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 
-def generate_store_code(store_name, company_id):
+def generate_store_code(store_name):
     words = re.findall(r'[A-Za-z0-9]+', store_name or '')
     first_word = (words[0].upper() if words else 'STORE')[:25]
     date_part = datetime.utcnow().strftime('%Y-%m')

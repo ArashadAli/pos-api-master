@@ -36,7 +36,7 @@ class Store(BaseMixin, db.Model, ReprMixin):
     )
 
 
-class UserStore(BaseMixin, db.Model, ReprMixin):
+class UserStore(BaseMixin, db.Model):
     __table_args__ = (
         db.UniqueConstraint('user_id', 'store_id', name='uq_user_store'),
     )

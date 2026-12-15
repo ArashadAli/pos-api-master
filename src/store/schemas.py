@@ -1,4 +1,4 @@
-from marshmallow import validate
+from marshmallow import pre_load, validate
 from src import ma, BaseSchema
 from .models import Store, UserStore
 
@@ -39,6 +39,17 @@ class StoreSchema(BaseSchema):
         dump_only=True,
         only=('id', 'name', 'email', 'active')
     )
+
+    @pre_load
+    def clean_inputs(self, data):
+        if isinstance(data, dict):
+            for key in ('name', 'category', 'contact_number', 'full_address'):
+                if isinstance(data.get(key), str):
+                    data[key] = data[key].strip()
+            if 'email' in data and isinstance(data['email'], str):
+                cleaned = data['email'].strip().lower()
+                data['email'] = cleaned if cleaned else None
+        return data
 
 
 class UserStoreSchema(BaseSchema):
