@@ -14,9 +14,11 @@ class Store(BaseMixin, db.Model, ReprMixin):
         index=True
     )
     name = db.Column(db.String(60), nullable=False)
-    category = db.Column(db.String(60), nullable=False)
+    category = db.Column(db.String(60), nullable=True)
     contact_number = db.Column(db.String(20), nullable=False)
     email = db.Column(db.String(127), nullable=True)
+    city = db.Column(db.String(60), nullable=False)
+    pincode = db.Column(db.String(10), nullable=False)
     full_address = db.Column(db.Text, nullable=False)
     code = db.Column(db.String(50), nullable=False, index=True, unique=True)
     is_active = db.Column(db.Boolean(), nullable=False, default=True)

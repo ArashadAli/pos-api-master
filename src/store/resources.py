@@ -20,12 +20,14 @@ class StoreResource(ModelResource):
         'name': [ops.Equal, ops.Contains],
         'code': [ops.Equal, ops.Contains],
         'category': [ops.Equal, ops.Contains],
+        'city': [ops.Equal, ops.Contains],
+        'pincode': [ops.Equal, ops.Contains],
         'contact_number': [ops.Equal, ops.Contains],
         'is_active': [ops.Boolean],
         'id': [ops.Equal],
     }
 
-    order_by = ['name', 'code', 'category', 'is_active', 'created_on', 'id']
+    order_by = ['name', 'code', 'category', 'city', 'is_active', 'created_on', 'id']
 
     def has_read_permission(self, qs):
         if not current_user.company_id:

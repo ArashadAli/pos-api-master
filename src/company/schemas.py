@@ -6,7 +6,7 @@ from .models import Company
 class CompanySchema(BaseSchema):
     class Meta:
         model = Company
-        exclude = ('creator', 'stores')
+        exclude = ('creator', 'stores', 'riders')
 
     id = ma.String(dump_only=True)
     name = ma.String(required=True, validate=validate.Length(min=1, max=120))

@@ -2,6 +2,7 @@ from functools import wraps
 from flask import jsonify, make_response, request
 from flask_security import Security, SQLAlchemyUserDatastore, current_user
 from flask_security.utils import verify_hash
+from .models import db
 
 
 def _log_auth_block(message, http_status):
@@ -26,11 +27,11 @@ def get_user_role(user = None):
 
 
 def get_user_permissions(user = None):
-    role = get_user_role(user)
-    if not role:
-        return set()
-    
-    return {p.name for p in role.permissions}
+    with db.session.no_autoflush:
+        role = get_user_role(user)
+        if not role:
+            return set()
+        return {p.name for p in role.permissions}
 
 
 def has_permission(permission_name, user = None):
@@ -43,10 +44,11 @@ def get_user_scope(user = None):
 
 
 def get_user_store_ids(user = None):
-    target_user = user or current_user
-    if not target_user or not getattr(target_user, 'is_authenticated', False):
-        return []
-    return [s.id for s in getattr(target_user, 'stores', []) or []]
+    with db.session.no_autoflush:
+        target_user = user or current_user
+        if not target_user or not getattr(target_user, 'is_authenticated', False):
+            return []
+        return [s.id for s in getattr(target_user, 'stores', []) or []]
 
 
 def active_tenant_required(fn):
