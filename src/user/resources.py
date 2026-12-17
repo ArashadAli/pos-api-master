@@ -1,5 +1,5 @@
 from flask_security import current_user
-from sqlalchemy import false, or_
+from sqlalchemy import false
 from src.utils import ModelResource, operators as ops, AssociationModelResource
 from .schemas import User, UserSchema, Role, RoleSchema, UserRole, UserRoleSchema, Permission, PermissionSchema
 from src.utils.security import has_permission
@@ -29,41 +29,40 @@ class UserResource(ModelResource):
     def has_read_permission(self, qs):
         if current_user.has_role('super_admin'):
             return qs.filter(User.company_id.is_(None))
-        if current_user.company_id and has_permission('view_user'):
+        if has_permission('view_user'):
             return qs.filter(User.company_id == current_user.company_id)
         return qs.filter(false())
 
     def has_change_permission(self, obj):
-        if not (current_user.company_id and obj.company_id == current_user.company_id):
-            return False
-        
-        payload = request.get_json(silent=True) or {}
-        if 'active' in payload and payload['active'] is False and obj.id == current_user.id:
-            return False
-        
-        if set(payload.keys()) == {'active'}:
-            return has_permission('change_user_status')
+        if obj.company_id == current_user.company_id:
+            payload = request.get_json(silent=True) or {}
+            if 'active' in payload and payload['active'] is False and obj.id == current_user.id:
+                return False
 
-        if set(payload.keys()) == {'manager_id'}:
-            return has_permission('assign_user_manager') or has_permission('change_user')
+            if set(payload.keys()) == {'active'}:
+                return has_permission('change_user_status')
 
-        if 'active' in payload and not has_permission('change_user_status'):
-            return False
-        
-        return has_permission('change_user')
+            if set(payload.keys()) == {'manager_id'}:
+                return has_permission('assign_user_manager') or has_permission('change_user')
+
+            if 'active' in payload and not has_permission('change_user_status'):
+                return False
+
+            return has_permission('change_user')
+        return False
 
     def has_delete_permission(self, obj):
         return False
 
     def has_add_permission(self, objects):
-        if not (current_user.company_id and has_permission('add_user')):
-            return False
-        for obj in objects:
-            obj.company_id = current_user.company_id
-            obj.created_by = current_user.id
-            obj.active = True
-            obj.confirmed_at = datetime.utcnow()
-        return True
+        if has_permission('add_user'):
+            for obj in objects:
+                obj.company_id = current_user.company_id
+                obj.created_by = current_user.id
+                obj.active = True
+                obj.confirmed_at = datetime.utcnow()
+            return True
+        return False
 
     def before_object_save(self, data):
         return data
@@ -118,35 +117,27 @@ class RoleResource(ModelResource):
     def has_read_permission(self, qs):
         if current_user.has_role('super_admin'):
             return qs
-        if current_user.company_id and (has_permission('view_role') or has_permission('add_user') or has_permission('change_user')):
-            return qs.filter(
-                or_(
-                    Role.company_id == current_user.company_id,
-                    (Role.company_id.is_(None) & (Role.name == 'company_admin'))
-                )
-            )
+        if has_permission('view_role') or has_permission('add_user') or has_permission('change_user'):
+            return qs.filter(Role.company_id == current_user.company_id)
         return qs.filter(false())
 
     def has_change_permission(self, obj):
-        if not (current_user.company_id and has_permission('change_role')):
-            return False
-        return obj.company_id == current_user.company_id and not obj.is_system
+        if has_permission('change_role'):
+            return obj.company_id == current_user.company_id and not obj.is_system
+        return False
 
     def has_delete_permission(self, obj):
-        if not (current_user.company_id and current_user.has_role('company_admin')):
-            return False
-        
-        return obj.company_id == current_user.company_id and not obj.is_system and len(obj.users) == 0
+        if current_user.has_role('company_admin'):
+            return obj.company_id == current_user.company_id and not obj.is_system and len(obj.users) == 0
+        return False
 
     def has_add_permission(self, objects):
-        if not (current_user.company_id and has_permission('add_role')):
-            return False
-        
-        for obj in objects:
-            obj.company_id = current_user.company_id
-            obj.is_system = False
-        
-        return True
+        if has_permission('add_role'):
+            for obj in objects:
+                obj.company_id = current_user.company_id
+                obj.is_system = False
+            return True
+        return False
 
     def before_object_save(self, data):
         for obj in data:
@@ -172,19 +163,19 @@ class UserRoleResource(AssociationModelResource):
         return qs
 
     def has_change_permission(self, obj, data):
-        if current_user.has_role('company_admin') and current_user.company_id:
+        if current_user.has_role('company_admin'):
             target_company = User.query.with_entities(User.company_id).filter(User.id == data['user_id']).scalar()
             return target_company == current_user.company_id
         return False
 
     def has_delete_permission(self, obj, data):
-        if current_user.has_role('company_admin') and current_user.company_id:
+        if current_user.has_role('company_admin'):
             target_company = User.query.with_entities(User.company_id).filter(User.id == data['user_id']).scalar()
             return target_company == current_user.company_id
         return False
 
     def has_add_permission(self, obj, data):
-        if current_user.has_role('company_admin') and current_user.company_id:
+        if current_user.has_role('company_admin'):
             target_company = User.query.with_entities(User.company_id).filter(User.id == data['user_id']).scalar()
             return target_company == current_user.company_id
         return False

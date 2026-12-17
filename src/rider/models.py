@@ -16,16 +16,10 @@ class Rider(BaseMixin, db.Model, ReprMixin):
     name = db.Column(db.String(80), nullable=False)
     mobile_number = db.Column(db.String(20), nullable=False)
     email = db.Column(db.String(127), nullable=True)
-    category = db.Column(db.String(20), nullable=False, default='OPEN')
     vehicle_type = db.Column(db.String(30), nullable=True)
     vehicle_number = db.Column(db.String(30), nullable=True)
     is_active = db.Column(db.Boolean(), nullable=False, default=True)
-
-    user_id = db.Column(
-        UUID(as_uuid=False),
-        db.ForeignKey('user.id', ondelete='SET NULL'),
-        nullable=True
-    )
+    
     created_by = db.Column(
         UUID(as_uuid=False),
         db.ForeignKey('user.id', use_alter=True, name='fk_rider_created_by', ondelete='SET NULL'),

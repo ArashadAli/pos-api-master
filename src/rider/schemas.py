@@ -7,7 +7,7 @@ from .task import validate_and_get_rider_stores
 class RiderSchema(BaseSchema):
     class Meta:
         model = Rider
-        exclude = ('company', 'creator', 'user_id')
+        exclude = ('company', 'creator')
 
     id = ma.String(dump_only=True)
     company_id = ma.String(dump_only=True)
@@ -20,10 +20,6 @@ class RiderSchema(BaseSchema):
         validate=validate.Length(min=7, max=20, error='Mobile number must be between 7 and 20 characters')
     )
     email = ma.Email(allow_none=True)
-    category = ma.String(
-        required=True,
-        validate=validate.OneOf(['OPEN', 'STORE_LINKED'], error='Category must be OPEN or STORE_LINKED')
-    )
     vehicle_type = ma.String(
         allow_none=True,
         validate=validate.Length(max=30, error='Vehicle type must be at most 30 characters')
@@ -52,8 +48,6 @@ class RiderSchema(BaseSchema):
                 data['name'] = data['name'].strip()
             if isinstance(data.get('mobile_number'), str):
                 data['mobile_number'] = data['mobile_number'].strip()
-            if isinstance(data.get('category'), str):
-                data['category'] = data['category'].strip().upper()
             if 'email' in data and isinstance(data['email'], str):
                 cleaned = data['email'].strip().lower()
                 data['email'] = cleaned if cleaned else None
@@ -70,18 +64,10 @@ class RiderSchema(BaseSchema):
         is_create = self.instance is None
         has_store_ids = 'store_ids' in data
         store_ids = data.pop('store_ids', None)
-        has_category = 'category' in data
 
         assigned_stores = None
-        if is_create or has_category or has_store_ids:
-            effective_category = data.get('category') or (self.instance.category if self.instance else None)
-            existing_stores = list(self.instance.stores) if self.instance else []
-            assigned_stores = validate_and_get_rider_stores(
-                effective_category,
-                store_ids if has_store_ids else None,
-                existing_stores=existing_stores,
-                is_create=is_create
-            )
+        if is_create or has_store_ids:
+            assigned_stores = validate_and_get_rider_stores(store_ids)
 
         rider = super(RiderSchema, self).make_instance(data, **kwargs)
         if assigned_stores is not None:
@@ -97,5 +83,5 @@ class RiderStoreSchema(BaseSchema):
     id = ma.String(dump_only=True)
     rider_id = ma.String(required=True)
     store_id = ma.String(required=True)
-    rider = ma.Nested('RiderSchema', many=False, dump_only=True, only=('id', 'name', 'mobile_number', 'category', 'is_active'))
+    rider = ma.Nested('RiderSchema', many=False, dump_only=True, only=('id', 'name', 'mobile_number', 'is_active'))
     store = ma.Nested('StoreSchema', many=False, dump_only=True, only=('id', 'name', 'code', 'is_active'))

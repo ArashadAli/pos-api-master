@@ -111,11 +111,12 @@ class ModelResource(ABC):
         mod = self.model.__name__.lower()
         act = f"UPDATE_{self.model.__name__.upper()}"
         if self.has_change_permission(obj) and obj:
+            entity_id = getattr(obj, 'id', None)
             obj, errors = self.schema(exclude=self.exclude_related_resource).load(request.json, instance=obj,
                                                                                   partial=True)
             if errors:
                 db.session.rollback()
-                record_log(mod, act, 'FAILED', 400, str(errors), failure_stage='SCHEMA_VALIDATION', entity_id=obj.id)
+                record_log(mod, act, 'FAILED', 400, str(errors), failure_stage='SCHEMA_VALIDATION', entity_id=entity_id)
                 return {'error': True, 'message': str(errors)}, 400
 
             try:
