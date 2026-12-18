@@ -1,9 +1,10 @@
-from flask import request
 from flask_security import current_user
+from flask import request
 from sqlalchemy import false
 
 from src.utils import ModelResource, AssociationModelResource, operators as ops
-from src.utils.security import has_permission, get_user_scope, get_user_store_ids
+from src.utils.models import db
+from src.utils.security import has_permission, get_user_scope
 from src.user.models import User
 from .models import Store, UserStore
 from .schemas import StoreSchema, UserStoreSchema
@@ -32,12 +33,9 @@ class StoreResource(ModelResource):
     def has_read_permission(self, qs):
         if has_permission('view_store'):
             qs = qs.filter(Store.company_id == current_user.company_id)
-            # qs.join(UserStore,Store.id==UserStore.store_id).join(User,UserStore.user_id==User.id).filter(User.company_id == current_user.company_id)
             if get_user_scope() == 'STORE':
-                store_ids = get_user_store_ids()
-                if not store_ids:
-                    return qs.filter(false())
-                qs = qs.filter(Store.id.in_(store_ids))
+                ##INNER JOIN----->UserStore Table and Store Table
+                qs = qs.join(UserStore, Store.id == UserStore.store_id).filter(UserStore.user_id == current_user.id)
             return qs
         return qs.filter(false())
 
@@ -56,8 +54,10 @@ class StoreResource(ModelResource):
 
     def has_change_permission(self, obj):
         if obj.company_id == current_user.company_id:
-            if get_user_scope() == 'STORE' and obj.id not in get_user_store_ids():
-                return False
+            payload = request.get_json()
+            # print("payload : ", payload.keys())
+            if (payload.keys() == {'is_active'}):
+                return has_permission('change_store_status')
             return has_permission('change_store')
         return False
 
@@ -86,10 +86,8 @@ class UserStoreResource(AssociationModelResource):
         if has_permission('view_store') or has_permission('view_user'):
             qs = qs.join(Store, UserStore.store_id == Store.id).filter(Store.company_id == current_user.company_id)
             if get_user_scope() == 'STORE':
-                store_ids = get_user_store_ids()
-                if not store_ids:
-                    return qs.filter(false())
-                qs = qs.filter(UserStore.store_id.in_(store_ids))
+                my_stores = db.session.query(UserStore.store_id).filter(UserStore.user_id == current_user.id)
+                qs = qs.filter(UserStore.store_id.in_(my_stores))
             return qs
         return qs.filter(false())
 
@@ -97,7 +95,9 @@ class UserStoreResource(AssociationModelResource):
         if has_permission('assign_store_user'):
             user_id = data.get('user_id')
             store_id = data.get('store_id')
-            if get_user_scope() == 'STORE' and store_id not in get_user_store_ids():
+            if get_user_scope() == 'STORE' and not UserStore.query.with_entities(UserStore.id).filter_by(
+                user_id=current_user.id, store_id=store_id
+            ).first():
                 return False
 
             user_company = User.query.with_entities(User.company_id).filter(User.id == user_id).scalar()
@@ -107,7 +107,9 @@ class UserStoreResource(AssociationModelResource):
 
     def has_delete_permission(self, obj, data):
         if has_permission('assign_store_user'):
-            if get_user_scope() == 'STORE' and obj.store_id not in get_user_store_ids():
+            if get_user_scope() == 'STORE' and not UserStore.query.with_entities(UserStore.id).filter_by(
+                user_id=current_user.id, store_id=obj.store_id
+            ).first():
                 return False
 
             user_company = User.query.with_entities(User.company_id).filter(User.id == obj.user_id).scalar()

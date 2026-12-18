@@ -42,9 +42,6 @@ class UserResource(ModelResource):
             if set(payload.keys()) == {'active'}:
                 return has_permission('change_user_status')
 
-            if set(payload.keys()) == {'manager_id'}:
-                return has_permission('assign_user_manager') or has_permission('change_user')
-
             if 'active' in payload and not has_permission('change_user_status'):
                 return False
 
@@ -117,7 +114,7 @@ class RoleResource(ModelResource):
     def has_read_permission(self, qs):
         if current_user.has_role('super_admin'):
             return qs
-        if has_permission('view_role') or has_permission('add_user') or has_permission('change_user'):
+        if has_permission('view_role'):
             return qs.filter(Role.company_id == current_user.company_id)
         return qs.filter(false())
 

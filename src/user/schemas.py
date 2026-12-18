@@ -24,7 +24,6 @@ class UserSchema(BaseSchema):
     roles = ma.Nested('RoleSchema', many=True, dump_only=True, only=('id', 'name', 'scope', 'is_system'))
     role_id = ma.String(load_only=True, required=True)
     stores = ma.Nested('StoreSchema', many=True, dump_only=True, only=('id', 'name', 'code'))
-    store_ids = ma.List(ma.String(), load_only=True)
 
     @pre_load
     def clean_inputs(self, data):
@@ -38,12 +37,9 @@ class UserSchema(BaseSchema):
 
     @post_load
     def make_instance(self, data, **kwargs):
-        from src.store.task import validate_and_get_assignable_stores
         raw_password = data.pop('password', None)
         role_id = data.pop('role_id', None)
-        store_ids = data.pop('store_ids', None)
         role = validate_and_get_assignable_role(role_id) if role_id is not None else None
-        assigned_stores = validate_and_get_assignable_stores(store_ids) if store_ids is not None else None
         if 'manager_id' in data:
             target_id = self.instance.id if self.instance else None
             data['manager_id'] = validate_manager_id(data['manager_id'], target_user_id=target_id)
@@ -53,8 +49,6 @@ class UserSchema(BaseSchema):
         
         if role is not None:
             user.roles = [role]
-        if assigned_stores is not None:
-            user.stores = assigned_stores
         return user
 
 class RoleSchema(BaseSchema):

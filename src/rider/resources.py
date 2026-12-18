@@ -3,8 +3,9 @@ from flask_security import current_user
 from sqlalchemy import false, or_
 
 from src.utils import ModelResource, AssociationModelResource, operators as ops
-from src.utils.security import has_permission, get_user_scope, get_user_store_ids
-from src.store.models import Store
+from src.utils.security import has_permission, get_user_scope
+from src.store.models import Store, UserStore
+from src.user.models import User
 from .models import Rider, RiderStore
 from .schemas import RiderSchema, RiderStoreSchema
 
@@ -29,16 +30,13 @@ class RiderResource(ModelResource):
         if has_permission('view_rider'):
             qs = qs.filter(Rider.company_id == current_user.company_id)
             if get_user_scope() == 'STORE':
-                store_ids = get_user_store_ids()
-                if store_ids:
-                    qs = qs.filter(
-                        or_(
-                            ~Rider.stores.any(),
-                            Rider.stores.any(Store.id.in_(store_ids))
-                        )
+                # Store-scoped users see company-wide open riders (no stores) + riders linked to their stores
+                qs = qs.filter(
+                    or_(
+                        ~Rider.stores.any(),
+                        Rider.stores.any(Store.users.any(User.id == current_user.id))
                     )
-                else:
-                    qs = qs.filter(~Rider.stores.any())
+                )
             return qs
         return qs.filter(false())
 
@@ -52,11 +50,10 @@ class RiderResource(ModelResource):
 
     def has_change_permission(self, obj):
         if obj.company_id == current_user.company_id:
-            if get_user_scope() == 'STORE':
-                allowed_store_ids = set(get_user_store_ids())
-                rider_store_ids = {s.id for s in (obj.stores or [])}
-                if not rider_store_ids or not rider_store_ids.intersection(allowed_store_ids):
-                    return False
+           
+            # only block store-scoped users from editing open (company-wide) riders.
+            if get_user_scope() == 'STORE' and not obj.stores:
+                return False
 
             payload = request.get_json(silent=True) or {}
             if set(payload.keys()) == {'is_active'}:
@@ -93,10 +90,9 @@ class RiderStoreResource(AssociationModelResource):
         if has_permission('view_rider') or has_permission('map_rider_store'):
             qs = qs.join(Store, RiderStore.store_id == Store.id).filter(Store.company_id == current_user.company_id)
             if get_user_scope() == 'STORE':
-                store_ids = get_user_store_ids()
-                if not store_ids:
-                    return qs.filter(false())
-                qs = qs.filter(RiderStore.store_id.in_(store_ids))
+                qs = qs.join(UserStore, RiderStore.store_id == UserStore.store_id).filter(
+                    UserStore.user_id == current_user.id
+                )
             return qs
         return qs.filter(false())
 
@@ -104,7 +100,10 @@ class RiderStoreResource(AssociationModelResource):
         if has_permission('map_rider_store'):
             rider_id = data.get('rider_id')
             store_id = data.get('store_id')
-            if get_user_scope() == 'STORE' and store_id not in get_user_store_ids():
+            # Store-scoped users can only map riders to stores they are assigned to
+            if get_user_scope() == 'STORE' and not UserStore.query.with_entities(UserStore.id).filter_by(
+                user_id=current_user.id, store_id=store_id
+            ).first():
                 return False
 
             rider_company = Rider.query.with_entities(Rider.company_id).filter(Rider.id == rider_id).scalar()
@@ -115,10 +114,13 @@ class RiderStoreResource(AssociationModelResource):
     def has_delete_permission(self, obj, data):
         if has_permission('map_rider_store'):
             if get_user_scope() == 'STORE':
-                if obj.store_id not in get_user_store_ids():
+                # Store-scoped users can only unmap from their own stores
+                if not UserStore.query.with_entities(UserStore.id).filter_by(
+                    user_id=current_user.id, store_id=obj.store_id
+                ).first():
                     return False
-                rider = Rider.query.filter_by(id=obj.rider_id, company_id=current_user.company_id).first()
-                if not rider or len(rider.stores or []) <= 1:
+                # Prevent store-scoped users from unlinking a rider's last store (which would turn it into an open rider)
+                if RiderStore.query.filter_by(rider_id=obj.rider_id).count() <= 1:
                     return False
 
             rider_company = Rider.query.with_entities(Rider.company_id).filter(Rider.id == obj.rider_id).scalar()
