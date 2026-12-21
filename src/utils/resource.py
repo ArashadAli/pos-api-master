@@ -133,7 +133,7 @@ class ModelResource(ABC):
                 raise SQlOperationalError(data={}, message='Operational Error', operation='Adding Resource',
                                           status=400)
             record_log(mod, act, 'SUCCESS', 200, f"{self.model.__name__} updated successfully", entity_id=obj.id)
-            return {'success': True, 'message': 'obj updated successfully',
+            return {'success': True, 'message': 'Updated successfully',
                     'data': self.schema(exclude=tuple(self.obj_exclude), only=tuple(self.obj_only) or None)
                         .dump(obj).data}, 200
 

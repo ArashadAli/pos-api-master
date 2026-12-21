@@ -16,8 +16,8 @@ class Rider(BaseMixin, db.Model, ReprMixin):
     name = db.Column(db.String(80), nullable=False)
     mobile_number = db.Column(db.String(20), nullable=False)
     email = db.Column(db.String(127), nullable=True)
-    vehicle_type = db.Column(db.String(30), nullable=True)
-    vehicle_number = db.Column(db.String(30), nullable=True)
+    vehicle_type = db.Column(db.String(30), nullable=False)
+    vehicle_number = db.Column(db.String(30), nullable=False)
     is_active = db.Column(db.Boolean(), nullable=False, default=True)
     
     created_by = db.Column(

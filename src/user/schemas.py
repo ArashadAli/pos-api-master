@@ -5,6 +5,10 @@ from .models import User, Role, Permission, UserRole, RolePermission
 from .task import validate_and_get_role_permissions, validate_and_get_assignable_role, validate_manager_id
 
 
+STRONG_PASSWORD_REGEX = r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{6,}$'
+STRONG_PASSWORD_ERROR = ('Password must be at least 6 characters and include at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character.')
+
+
 class UserSchema(BaseSchema):
     class Meta:
         model = User
@@ -13,8 +17,8 @@ class UserSchema(BaseSchema):
     id = ma.String(dump_only=True)
     email = ma.Email(required=True)
     name = ma.String(required=True, validate=validate.Length(min=1, max=55, error='Name must be between 1 and 55 characters'))
-    mobile_number = ma.String(required=True, validate=validate.Length(min=7, max=15, error='Mobile number must be between 7 and 15 digits'))
-    password = ma.String(required=True, load_only=True, validate=validate.Length(min=6, max=20, error='Password must be between 6 and 20 characters'))
+    mobile_number = ma.String(required=True, validate=validate.Length(min=10, max=15, error='Mobile number must be between 7 and 15 digits'))
+    password = ma.String(required=True, load_only=True, validate=validate.Regexp(STRONG_PASSWORD_REGEX, error=STRONG_PASSWORD_ERROR))
     created_on = ma.DateTime(dump_only=True)
     active = ma.Boolean()
     company_id = ma.String(dump_only=True)
