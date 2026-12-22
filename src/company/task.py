@@ -2,7 +2,7 @@ import calendar
 import re
 import secrets
 from datetime import datetime
-from sqlalchemy import extract, func, or_
+from sqlalchemy import extract, func
 
 from src import db
 from src.user.models import Role, User
@@ -151,16 +151,11 @@ def get_company_dashboard_stats(user):
     if has_permission('view_rider', user):
         rider_qs = Rider.query.filter(Rider.company_id == company_id)
         if scope == 'STORE':
-            rider_qs = rider_qs.filter(
-                or_(
-                    ~Rider.stores.any(),
-                    Rider.stores.any(Store.users.any(User.id == user.id))
-                )
-            )
+            rider_qs = rider_qs.filter(Rider.stores.any(Store.users.any(User.id == user.id)))
 
         total_riders = rider_qs.count()
         active_riders = rider_qs.filter(Rider.is_active.is_(True)).count()
-        open_riders = rider_qs.filter(~Rider.stores.any()).count()
+        open_riders = 0 if scope == 'STORE' else rider_qs.filter(~Rider.stores.any()).count()
         recent_riders = rider_qs.order_by(Rider.created_on.desc()).limit(5).all()
         result['riders'] = {
             'total': total_riders,

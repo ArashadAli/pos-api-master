@@ -1,6 +1,6 @@
 from flask import request
 from flask_security import current_user
-from sqlalchemy import false, or_
+from sqlalchemy import false
 
 from src.utils import ModelResource, AssociationModelResource, operators as ops
 from src.utils.security import has_permission, get_user_scope
@@ -30,13 +30,8 @@ class RiderResource(ModelResource):
         if has_permission('view_rider'):
             qs = qs.filter(Rider.company_id == current_user.company_id)
             if get_user_scope() == 'STORE':
-                # Store-scoped users see company-wide open riders (no stores) + riders linked to their stores
-                qs = qs.filter(
-                    or_(
-                        ~Rider.stores.any(),
-                        Rider.stores.any(Store.users.any(User.id == current_user.id))
-                    )
-                )
+                # Store-scoped users only see riders linked to their assigned stores
+                qs = qs.filter(Rider.stores.any(Store.users.any(User.id == current_user.id)))
             return qs
         return qs.filter(false())
 
