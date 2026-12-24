@@ -17,11 +17,13 @@ class CompanyResource(ModelResource):
     filters = {
         'name': [ops.Equal, ops.Contains],
         'code': [ops.Equal, ops.Contains],
+        'city': [ops.Equal, ops.Contains],
+        'pincode': [ops.Equal, ops.Contains],
         'is_active': [ops.Boolean],
         'id': [ops.Equal],
     }
 
-    order_by = ['name', 'code', 'is_active', 'created_on', 'id', 'address']
+    order_by = ['name', 'code', 'city', 'is_active', 'created_on', 'id', 'address']
 
     def has_read_permission(self, qs):
         if current_user.has_role('super_admin'):
@@ -45,8 +47,7 @@ class CompanyResource(ModelResource):
 
     def before_object_save(self, data):
         for obj in data:
-            if isinstance(obj.get('name'), str):
-                obj['name'] = obj['name'].strip()
-            if isinstance(obj.get('address'), str):
-                obj['address'] = obj['address'].strip()
+            for key in ('name', 'address', 'city', 'pincode'):
+                if isinstance(obj.get(key), str):
+                    obj[key] = obj[key].strip()
         return data

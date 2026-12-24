@@ -6,6 +6,8 @@ class Company(BaseMixin, db.Model, ReprMixin):
     name = db.Column(db.String(120), unique=True, nullable=False)
     code = db.Column(db.String(50), unique=True, nullable=False, index=True)
     address = db.Column(db.Text, nullable=False)
+    city = db.Column(db.String(100), nullable=False)
+    pincode = db.Column(db.String(6), nullable=False)
     is_active = db.Column(db.Boolean(), nullable=False, default=True)
 
     created_by = db.Column(
