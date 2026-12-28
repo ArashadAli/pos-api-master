@@ -1,5 +1,6 @@
 from marshmallow import pre_load, validate
 from src import ma, BaseSchema
+from src.utils.validators import normalize_phone_number, validate_phone_number
 from .models import Store, UserStore
 
 
@@ -20,7 +21,7 @@ class StoreSchema(BaseSchema):
     )
     contact_number = ma.String(
         required=True,
-        validate=validate.Length(min=7, max=20, error='Contact number must be between 7 and 20 characters')
+        validate=validate_phone_number
     )
     email = ma.Email(allow_none=True)
     city = ma.String(
@@ -51,9 +52,11 @@ class StoreSchema(BaseSchema):
     @pre_load
     def clean_inputs(self, data):
         if isinstance(data, dict):
-            for key in ('name', 'contact_number', 'city', 'pincode', 'full_address'):
+            for key in ('name', 'city', 'pincode', 'full_address'):
                 if isinstance(data.get(key), str):
                     data[key] = data[key].strip()
+            if isinstance(data.get('contact_number'), str):
+                data['contact_number'] = normalize_phone_number(data['contact_number'])
             if 'category' in data and isinstance(data['category'], str):
                 cleaned_cat = data['category'].strip()
                 data['category'] = cleaned_cat if cleaned_cat else None

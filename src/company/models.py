@@ -17,3 +17,8 @@ class Company(BaseMixin, db.Model, ReprMixin):
     )
 
     creator = db.relationship('User', foreign_keys=[created_by])
+
+    @property
+    def admins(self):
+        from src.user.models import User, Role
+        return (User.query.join(User.roles).filter(User.company_id == self.id, Role.name == 'company_admin').all())

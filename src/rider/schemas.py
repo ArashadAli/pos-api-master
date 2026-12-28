@@ -1,5 +1,6 @@
 from marshmallow import post_load, pre_load, validate
 from src import ma, BaseSchema
+from src.utils.validators import normalize_phone_number, validate_phone_number
 from .models import Rider, RiderStore
 from .task import validate_and_get_rider_stores
 
@@ -17,7 +18,7 @@ class RiderSchema(BaseSchema):
     )
     mobile_number = ma.String(
         required=True,
-        validate=validate.Length(min=7, max=20, error='Mobile number must be between 7 and 20 characters')
+        validate=validate_phone_number
     )
     email = ma.Email(allow_none=True)
     vehicle_type = ma.String(
@@ -47,7 +48,7 @@ class RiderSchema(BaseSchema):
             if isinstance(data.get('name'), str):
                 data['name'] = data['name'].strip()
             if isinstance(data.get('mobile_number'), str):
-                data['mobile_number'] = data['mobile_number'].strip()
+                data['mobile_number'] = normalize_phone_number(data['mobile_number'])
             if 'email' in data and isinstance(data['email'], str):
                 cleaned = data['email'].strip().lower()
                 data['email'] = cleaned if cleaned else None

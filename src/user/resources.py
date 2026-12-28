@@ -1,5 +1,5 @@
 from flask_security import current_user
-from sqlalchemy import false
+from sqlalchemy import false, or_
 from src.utils import ModelResource, operators as ops, AssociationModelResource
 from .schemas import User, UserSchema, Role, RoleSchema, UserRole, UserRoleSchema, Permission, PermissionSchema
 from src.utils.security import has_permission
@@ -115,7 +115,12 @@ class RoleResource(ModelResource):
         if current_user.has_role('super_admin'):
             return qs
         if has_permission('view_role'):
-            return qs.filter(Role.company_id == current_user.company_id)
+            return qs.filter(
+                or_(
+                    Role.company_id == current_user.company_id,
+                    (Role.company_id.is_(None) & (Role.name == 'company_admin'))
+                )
+            )
         return qs.filter(false())
 
     def has_change_permission(self, obj):

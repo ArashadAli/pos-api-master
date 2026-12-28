@@ -12,14 +12,19 @@ class CompanySchema(BaseSchema):
     name = ma.String(required=True, validate=validate.Length(min=1, max=120))
     code = ma.String(dump_only=True)
     address = ma.String(required=True, validate=validate.Length(min=1))
-    city = ma.String(required=True, validate=validate.Length(min=1, max=100), error='City name must be between 1 and 100 characters')
-    pincode = ma.String(required=True, validate=validate.Regexp(r'^[0-9]{6}$', error='Pincode must be exactly 6 digits'))
-    city = ma.String(required=True, validate=validate.Length(min=1, max=100))
+    city = ma.String(required=True, validate=validate.Length(min=1, max=100, error='City name must be between 1 and 100 characters'))
     pincode = ma.String(required=True, validate=validate.Regexp(r'^[0-9]{6}$', error='Pincode must be exactly 6 digits'))
     is_active = ma.Boolean()
     created_by = ma.String(dump_only=True)
     created_on = ma.DateTime(dump_only=True)
     updated_on = ma.DateTime(dump_only=True)
+
+    admins = ma.Nested(
+        'UserSchema',
+        many=True,
+        dump_only=True,
+        only=('id', 'name', 'email', 'mobile_number', 'active')
+    )
 
     users = ma.Nested(
         'UserSchema',

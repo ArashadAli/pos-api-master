@@ -1,6 +1,7 @@
 from marshmallow import post_load, pre_load, validate
 from flask_security.utils import encrypt_password
 from src import ma, BaseSchema
+from src.utils.validators import normalize_phone_number, validate_phone_number
 from .models import User, Role, Permission, UserRole, RolePermission
 from .task import validate_and_get_role_permissions, validate_and_get_assignable_role, validate_manager_id
 
@@ -17,7 +18,7 @@ class UserSchema(BaseSchema):
     id = ma.String(dump_only=True)
     email = ma.Email(required=True)
     name = ma.String(required=True, validate=validate.Length(min=1, max=55, error='Name must be between 1 and 55 characters'))
-    mobile_number = ma.String(required=True, validate=validate.Length(min=10, max=15, error='Mobile number must be between 7 and 15 digits'))
+    mobile_number = ma.String(required=True, validate=validate_phone_number)
     password = ma.String(required=True, load_only=True, validate=validate.Regexp(STRONG_PASSWORD_REGEX, error=STRONG_PASSWORD_ERROR))
     created_on = ma.DateTime(dump_only=True)
     active = ma.Boolean()
@@ -32,9 +33,10 @@ class UserSchema(BaseSchema):
     @pre_load
     def clean_inputs(self, data):
         if isinstance(data, dict):
-            for key in ('name', 'mobile_number'):
-                if isinstance(data.get(key), str):
-                    data[key] = data[key].strip()
+            if isinstance(data.get('name'), str):
+                data['name'] = data['name'].strip()
+            if isinstance(data.get('mobile_number'), str):
+                data['mobile_number'] = normalize_phone_number(data['mobile_number'])
             if isinstance(data.get('email'), str):
                 data['email'] = data['email'].strip().lower()
         return data

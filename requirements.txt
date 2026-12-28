@@ -30,3 +30,4 @@ pyexcel-xls
 # --- Utilities ---
 python-dotenv
 requests
+phonenumbers

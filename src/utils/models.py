@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.ext.declarative import declared_attr
 from sqlalchemy.dialects.postgresql import UUID
@@ -22,9 +23,17 @@ class BaseMixin(object):
     __mapper_args__ = {'always_refresh': True}
 
     id = db.Column(UUID(as_uuid=False), index=True, primary_key=True, server_default=text("uuid_generate_v4()"))
-    created_on = db.Column(db.TIMESTAMP, server_default=text("current_timestamp"))
-    updated_on = db.Column(db.TIMESTAMP, onupdate=db.func.current_timestamp(),
-                           server_default=text("current_timestamp"))
+    created_on = db.Column(
+        db.TIMESTAMP,
+        default=datetime.utcnow,
+        server_default=text("(now() AT TIME ZONE 'utc')")
+    )
+    updated_on = db.Column(
+        db.TIMESTAMP,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+        server_default=text("(now() AT TIME ZONE 'utc')")
+    )
 
 
 class ReprMixin(object):

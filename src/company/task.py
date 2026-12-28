@@ -142,7 +142,7 @@ def get_company_dashboard_stats(user):
                     'code': s.code,
                     'city': s.city,
                     'is_active': s.is_active,
-                    'created_on': s.created_on.isoformat() if s.created_on else None,
+                    'created_on': f"{s.created_on.isoformat()}Z" if s.created_on else None,
                 }
                 for s in recent_stores
             ],
@@ -172,7 +172,7 @@ def get_company_dashboard_stats(user):
                     'is_active': r.is_active,
                     'is_open': len(r.stores or []) == 0,
                     'store_count': len(r.stores or []),
-                    'created_on': r.created_on.isoformat() if r.created_on else None,
+                    'created_on': f"{r.created_on.isoformat()}Z" if r.created_on else None,
                 }
                 for r in recent_riders
             ],
