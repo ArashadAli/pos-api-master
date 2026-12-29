@@ -31,3 +31,4 @@ pyexcel-xls
 python-dotenv
 requests
 phonenumbers
+flask-swagger-ui

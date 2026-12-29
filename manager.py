@@ -7,12 +7,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from src import api, db, ma, create_app, configs, bp, security
+from src.utils.swagger import swaggerui_blueprint
 
 config_name = os.environ.get('PYTH_SRVR', 'default')
 config = configs.get(config_name, configs['default'])
 
 extensions = [api, db, ma, security]
-bps = [bp]
+bps = [bp, swaggerui_blueprint]
 
 # Create Flask application instance
 app = create_app(__name__, config, extensions=extensions, blueprints=bps)

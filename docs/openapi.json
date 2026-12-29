@@ -1,0 +1,1366 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ODMS (Order Delivery Management System) API",
+    "version": "1.0.0",
+    "description": "Multi-tenant Order Delivery Management System REST API. Supports Super Admin company onboarding, dynamic RBAC & custom roles, reporting hierarchy, store management with India address autocomplete, Open & Store-linked riders, permission/scope-aware dashboards, and centralized audit logs.\n\n**Authentication:** Call `POST /api/v1/login/` to obtain `authentication_token`, then click **Authorize** and paste it into `Authentication-Token`."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "ODMS API v1"
+    }
+  ],
+  "security": [
+    {
+      "AuthToken": []
+    }
+  ],
+  "tags": [
+    { "name": "Auth", "description": "Login, logout, and current user identity & permissions" },
+    { "name": "Companies", "description": "Platform-level multi-tenant company onboarding and stats (Super Admin)" },
+    { "name": "Dashboard", "description": "Permission- and scope-aware company/store dashboard KPIs" },
+    { "name": "Roles & Permissions", "description": "Fixed permission catalogue and company custom roles" },
+    { "name": "Users", "description": "Company users, reporting hierarchy, and role assignment" },
+    { "name": "Stores", "description": "Store management, address autocomplete, and user-store mapping" },
+    { "name": "Riders", "description": "Open & Store-linked riders and rider-store mapping" },
+    { "name": "Audit Logs", "description": "Platform and company activity audit trail" }
+  ],
+  "paths": {
+    "/login/": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Authenticate user and obtain token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/logout/": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Log out current session",
+        "responses": {
+          "200": { "description": "Logged out" }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Get logged-in user profile, company, role, scope, permissions, and assigned store IDs",
+        "responses": {
+          "200": {
+            "description": "Current user context",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MeResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/companies": {
+      "get": {
+        "tags": ["Companies"],
+        "summary": "List all companies (Super Admin only)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" },
+          { "name": "__name__contains", "in": "query", "schema": { "type": "string" }, "description": "Filter by company name (case-insensitive)" },
+          { "name": "__code__contains", "in": "query", "schema": { "type": "string" }, "description": "Filter by company code" },
+          { "name": "__city__contains", "in": "query", "schema": { "type": "string" }, "description": "Filter by city" },
+          { "name": "__pincode__equal", "in": "query", "schema": { "type": "string" }, "description": "Filter by 6-digit pincode" },
+          { "name": "__is_active__bool", "in": "query", "schema": { "type": "boolean" }, "description": "Filter by active status" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated companies list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer", "example": 5 },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Company" } }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Companies"],
+        "summary": "Atomically onboard a company with its initial company_admin user (Super Admin only)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CompanyCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Company and admin created atomically",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Resource added successfully" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Company" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/companies/{id}": {
+      "get": {
+        "tags": ["Companies"],
+        "summary": "Get company details by ID (Super Admin only)",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": {
+            "description": "Company object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Company" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Companies"],
+        "summary": "Update company details or activate/deactivate company (Super Admin only)",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CompanyUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Company updated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MutationResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/companies/stats": {
+      "get": {
+        "tags": ["Companies"],
+        "summary": "Platform onboarding statistics & monthly trend (Super Admin only)",
+        "parameters": [
+          { "name": "year", "in": "query", "schema": { "type": "integer", "example": 2026 }, "description": "Year for monthly trend" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Company onboarding analytics",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CompanyStatsResponse" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/dashboard/stats": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Permission- and scope-aware operational KPIs for Company / Store dashboard",
+        "description": "Requires `view_dashboard`. Individual sections (`stores`, `riders`, `users`, `roles`) are populated only if the caller holds the corresponding `view_*` permission and filtered by their scope (`COMPANY` vs `STORE`).",
+        "responses": {
+          "200": {
+            "description": "Dashboard metrics",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DashboardStatsResponse" }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/permission": {
+      "get": {
+        "tags": ["Roles & Permissions"],
+        "summary": "List permissions (COMPANY level for company users; all for Super Admin)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Permissions list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer", "example": 20 },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Permission" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/role": {
+      "get": {
+        "tags": ["Roles & Permissions"],
+        "summary": "List company custom roles + shared company_admin system role",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" },
+          { "name": "__name__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__scope__equal", "in": "query", "schema": { "type": "string", "enum": ["COMPANY", "STORE"] } },
+          { "name": "__is_system__bool", "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Role" } }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Roles & Permissions"],
+        "summary": "Create a custom company role (requires add_role; blocks PLATFORM permissions & privilege escalation)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RoleCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Role created" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/role/{id}": {
+      "get": {
+        "tags": ["Roles & Permissions"],
+        "summary": "Get role details by ID",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": {
+            "description": "Role object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Role" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Roles & Permissions"],
+        "summary": "Update custom role name, description, scope, or permissions (system roles read-only)",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RoleUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Role updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Roles & Permissions"],
+        "summary": "Delete an unused custom role (company_admin only; system or assigned roles cannot be deleted)",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": { "description": "Role deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/role/user-counts": {
+      "get": {
+        "tags": ["Roles & Permissions"],
+        "summary": "Get active/total user counts per role in the caller's company",
+        "responses": {
+          "200": {
+            "description": "Map of role_id -> user count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": { "type": "object", "additionalProperties": { "type": "integer" } }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/user": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "List users in the caller's company (requires view_user)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" },
+          { "name": "__name__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__email__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__active__bool", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "__manager_id__equal", "in": "query", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated users list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/User" } }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Users"],
+        "summary": "Create a company user (requires add_user; enforces strong password & E.164 phone)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UserCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "User created" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/user/{id}": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Get user details by ID",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": {
+            "description": "User object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/User" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Users"],
+        "summary": "Update user details, role, manager, or active status (self-deactivation blocked)",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UserUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "User updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/user_role": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "List user-role associations in the caller's company",
+        "responses": {
+          "200": { "description": "User-role mappings" }
+        }
+      },
+      "post": {
+        "tags": ["Users"],
+        "summary": "Add or remove a user-role association",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UserRoleAssociation" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Association updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/store": {
+      "get": {
+        "tags": ["Stores"],
+        "summary": "List stores (COMPANY scope sees all company stores; STORE scope sees only assigned stores)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" },
+          { "name": "__name__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__code__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__category__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__city__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__is_active__bool", "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated stores list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Store" } }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Stores"],
+        "summary": "Create a store (requires add_store; auto-assigns creator if caller has STORE scope)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StoreCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Store created" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/store/{id}": {
+      "get": {
+        "tags": ["Stores"],
+        "summary": "Get store details by ID (returns 404 if outside tenant or STORE scope)",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": {
+            "description": "Store object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Store" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Stores"],
+        "summary": "Update store details or active status",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/StoreUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Store updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/store/address-suggestions": {
+      "get": {
+        "tags": ["Stores"],
+        "summary": "India-only address autocomplete proxy (Geoapify key kept server-side)",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 3, "example": "Indiranagar Bengaluru" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Address suggestions list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/AddressSuggestion" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user_store": {
+      "get": {
+        "tags": ["Stores"],
+        "summary": "List user-store assignments",
+        "parameters": [
+          { "name": "__user_id__equal", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "__store_id__equal", "in": "query", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "User-store mappings" }
+        }
+      },
+      "post": {
+        "tags": ["Stores"],
+        "summary": "Assign or remove a user from a store (requires assign_store_user)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UserStoreAssociation" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "User-store mapping updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/rider": {
+      "get": {
+        "tags": ["Riders"],
+        "summary": "List riders (COMPANY scope sees all; STORE scope sees only riders linked to assigned stores)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" },
+          { "name": "__name__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__mobile_number__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__vehicle_type__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__is_active__bool", "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated riders list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/Rider" } }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Riders"],
+        "summary": "Create a rider (empty store_ids = Open rider for COMPANY scope; STORE scope must provide at least one assigned store)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RiderCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Rider created" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/rider/{id}": {
+      "get": {
+        "tags": ["Riders"],
+        "summary": "Get rider details by ID",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": {
+            "description": "Rider object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Rider" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Riders"],
+        "summary": "Update rider details, assigned stores, or active status",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RiderUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Rider updated" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/rider_store": {
+      "get": {
+        "tags": ["Riders"],
+        "summary": "List rider-store mappings",
+        "parameters": [
+          { "name": "__rider_id__equal", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "__store_id__equal", "in": "query", "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Rider-store mappings" }
+        }
+      },
+      "post": {
+        "tags": ["Riders"],
+        "summary": "Map or unmap a rider to/from a store (requires map_rider_store)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RiderStoreAssociation" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Rider-store mapping updated" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/logs": {
+      "get": {
+        "tags": ["Audit Logs"],
+        "summary": "List audit logs (Super Admin sees PLATFORM logs; Company Admin sees own company logs)",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/OrderBy" },
+          { "name": "__module__equal", "in": "query", "schema": { "type": "string" } },
+          { "name": "__action__contains", "in": "query", "schema": { "type": "string" } },
+          { "name": "__outcome__equal", "in": "query", "schema": { "type": "string", "enum": ["SUCCESS", "FAILED"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated audit logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "total": { "type": "integer" },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/AuditLog" } }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/logs/{id}": {
+      "get": {
+        "tags": ["Audit Logs"],
+        "summary": "Get single audit log entry by ID",
+        "parameters": [{ "$ref": "#/components/parameters/ResourceId" }],
+        "responses": {
+          "200": {
+            "description": "Audit log object",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuditLog" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AuthToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authentication-Token",
+        "description": "Token returned by POST /api/v1/login/ inside response.user.authentication_token"
+      }
+    },
+    "parameters": {
+      "ResourceId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" },
+        "description": "UUID of the resource"
+      },
+      "Page": {
+        "name": "__page",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "default": 1 },
+        "description": "Page number (1-indexed)"
+      },
+      "Limit": {
+        "name": "__limit",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 },
+        "description": "Items per page"
+      },
+      "OrderBy": {
+        "name": "__order_by",
+        "in": "query",
+        "schema": { "type": "string", "example": "-created_on" },
+        "description": "Field to sort by (prefix with `-` for descending)"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Validation or integrity error",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid Authentication-Token",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Insufficient permissions or inactive user/company",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found or outside caller's tenant/scope",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "boolean", "example": true },
+          "message": { "type": "string", "example": "Forbidden" }
+        }
+      },
+      "MutationResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "message": { "type": "string", "example": "Resource updated successfully" }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "example": "admin@odms.com" },
+          "password": { "type": "string", "example": "StrongPass@1" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "type": "object",
+            "properties": { "code": { "type": "integer", "example": 200 } }
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "authentication_token": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Priya Sharma" },
+          "email": { "type": "string", "format": "email" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "active": { "type": "boolean" },
+          "company": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" },
+              "code": { "type": "string" },
+              "is_active": { "type": "boolean" }
+            }
+          },
+          "role": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string", "example": "company_admin" },
+              "scope": { "type": "string", "enum": ["GLOBAL", "COMPANY", "STORE"] },
+              "is_system": { "type": "boolean" }
+            }
+          },
+          "permissions": { "type": "array", "items": { "type": "string" } },
+          "store_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "CompanyAdminSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Priya Sharma" },
+          "email": { "type": "string", "format": "email", "example": "priya@acmefoods.com" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "active": { "type": "boolean", "example": true }
+        }
+      },
+      "Company": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Acme Foods" },
+          "code": { "type": "string", "example": "2026-12-X9K2-ACME" },
+          "address": { "type": "string", "example": "12 MG Road, Indiranagar, Bengaluru" },
+          "city": { "type": "string", "example": "Bengaluru" },
+          "pincode": { "type": "string", "pattern": "^[0-9]{6}$", "example": "560038" },
+          "is_active": { "type": "boolean", "example": true },
+          "admins": { "type": "array", "items": { "$ref": "#/components/schemas/CompanyAdminSummary" } },
+          "created_by": { "type": "string", "format": "uuid", "nullable": true },
+          "created_on": { "type": "string", "format": "date-time" },
+          "updated_on": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CompanyCreate": {
+        "type": "object",
+        "required": ["name", "address", "city", "pincode", "users"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120, "example": "Acme Foods" },
+          "address": { "type": "string", "example": "12 MG Road, Indiranagar, Bengaluru" },
+          "city": { "type": "string", "minLength": 1, "maxLength": 100, "example": "Bengaluru" },
+          "pincode": { "type": "string", "pattern": "^[0-9]{6}$", "example": "560038" },
+          "users": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "email", "mobile_number", "password"],
+              "properties": {
+                "name": { "type": "string", "example": "Priya Sharma" },
+                "email": { "type": "string", "format": "email", "example": "priya@acmefoods.com" },
+                "mobile_number": { "type": "string", "example": "+919876543210", "description": "Valid E.164 international phone number" },
+                "password": { "type": "string", "minLength": 6, "example": "StrongPass@1", "description": "Min 6 chars with 1 uppercase, 1 lowercase, 1 digit, 1 special character" }
+              }
+            }
+          }
+        }
+      },
+      "CompanyUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 120 },
+          "address": { "type": "string" },
+          "city": { "type": "string", "maxLength": 100 },
+          "pincode": { "type": "string", "pattern": "^[0-9]{6}$" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "CompanyStatsResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "total": { "type": "integer" },
+              "active": { "type": "integer" },
+              "inactive": { "type": "integer" },
+              "selected_year": { "type": "integer" },
+              "available_years": { "type": "array", "items": { "type": "integer" } },
+              "monthly_trend": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "month": { "type": "integer" },
+                    "label": { "type": "string" },
+                    "count": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "DashboardStatsResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "scope": { "type": "string", "enum": ["COMPANY", "STORE"] },
+              "stores": { "type": "object", "nullable": true },
+              "riders": { "type": "object", "nullable": true },
+              "users": { "type": "object", "nullable": true },
+              "roles": { "type": "object", "nullable": true }
+            }
+          }
+        }
+      },
+      "Permission": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "view_store" },
+          "module": { "type": "string", "example": "store" },
+          "action": { "type": "string", "example": "view" },
+          "level": { "type": "string", "enum": ["PLATFORM", "COMPANY"] }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Store Manager" },
+          "description": { "type": "string", "nullable": true },
+          "company_id": { "type": "string", "format": "uuid", "nullable": true },
+          "is_system": { "type": "boolean", "example": false },
+          "scope": { "type": "string", "enum": ["GLOBAL", "COMPANY", "STORE"] },
+          "permissions": { "type": "array", "items": { "$ref": "#/components/schemas/Permission" } }
+        }
+      },
+      "RoleCreate": {
+        "type": "object",
+        "required": ["name", "scope", "permission_ids"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80, "example": "Store Manager" },
+          "description": { "type": "string", "nullable": true, "example": "Manages assigned store and its riders" },
+          "scope": { "type": "string", "enum": ["COMPANY", "STORE"], "example": "STORE" },
+          "permission_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "RoleUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "description": { "type": "string", "nullable": true },
+          "scope": { "type": "string", "enum": ["COMPANY", "STORE"] },
+          "permission_ids": { "type": "array", "minItems": 1, "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Ravi Kumar" },
+          "email": { "type": "string", "format": "email", "example": "ravi@acmefoods.com" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "active": { "type": "boolean", "example": true },
+          "company_id": { "type": "string", "format": "uuid", "nullable": true },
+          "manager_id": { "type": "string", "format": "uuid", "nullable": true },
+          "manager": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string" },
+              "email": { "type": "string" }
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "scope": { "type": "string" },
+                "is_system": { "type": "boolean" }
+              }
+            }
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "code": { "type": "string" }
+              }
+            }
+          },
+          "created_on": { "type": "string", "format": "date-time" }
+        }
+      },
+      "UserCreate": {
+        "type": "object",
+        "required": ["name", "email", "mobile_number", "password", "role_id"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 55, "example": "Ravi Kumar" },
+          "email": { "type": "string", "format": "email", "example": "ravi@acmefoods.com" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "password": { "type": "string", "minLength": 6, "example": "StrongPass@1" },
+          "role_id": { "type": "string", "format": "uuid" },
+          "manager_id": { "type": "string", "format": "uuid", "nullable": true }
+        }
+      },
+      "UserUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 55 },
+          "email": { "type": "string", "format": "email" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "role_id": { "type": "string", "format": "uuid" },
+          "manager_id": { "type": "string", "format": "uuid", "nullable": true },
+          "active": { "type": "boolean" }
+        }
+      },
+      "UserRoleAssociation": {
+        "type": "object",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["user_id", "role_id"],
+              "properties": {
+                "user_id": { "type": "string", "format": "uuid" },
+                "role_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "delete": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["user_id", "role_id"],
+              "properties": {
+                "user_id": { "type": "string", "format": "uuid" },
+                "role_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          }
+        }
+      },
+      "Store": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "company_id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Indiranagar Hub" },
+          "code": { "type": "string", "example": "STR-2026-AB12" },
+          "category": { "type": "string", "nullable": true, "example": "Grocery" },
+          "contact_number": { "type": "string", "example": "+919876543210" },
+          "email": { "type": "string", "format": "email", "nullable": true },
+          "city": { "type": "string", "example": "Bengaluru" },
+          "pincode": { "type": "string", "pattern": "^[0-9]{6}$", "example": "560038" },
+          "full_address": { "type": "string", "example": "100 Feet Road, Indiranagar, Bengaluru" },
+          "is_active": { "type": "boolean", "example": true },
+          "users": { "type": "array", "items": { "$ref": "#/components/schemas/CompanyAdminSummary" } },
+          "created_on": { "type": "string", "format": "date-time" }
+        }
+      },
+      "StoreCreate": {
+        "type": "object",
+        "required": ["name", "contact_number", "city", "pincode", "full_address"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 60, "example": "Indiranagar Hub" },
+          "category": { "type": "string", "maxLength": 60, "nullable": true, "example": "Grocery" },
+          "contact_number": { "type": "string", "example": "+919876543210" },
+          "email": { "type": "string", "format": "email", "nullable": true, "example": "hub@acmefoods.com" },
+          "city": { "type": "string", "maxLength": 60, "example": "Bengaluru" },
+          "pincode": { "type": "string", "pattern": "^[0-9]{6}$", "example": "560038" },
+          "full_address": { "type": "string", "example": "100 Feet Road, Indiranagar, Bengaluru" }
+        }
+      },
+      "StoreUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 60 },
+          "category": { "type": "string", "maxLength": 60, "nullable": true },
+          "contact_number": { "type": "string", "example": "+919876543210" },
+          "email": { "type": "string", "format": "email", "nullable": true },
+          "city": { "type": "string", "maxLength": 60 },
+          "pincode": { "type": "string", "pattern": "^[0-9]{6}$" },
+          "full_address": { "type": "string" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "AddressSuggestion": {
+        "type": "object",
+        "properties": {
+          "full_address": { "type": "string", "example": "100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038, India" },
+          "city": { "type": "string", "example": "Bengaluru" },
+          "pincode": { "type": "string", "example": "560038" }
+        }
+      },
+      "UserStoreAssociation": {
+        "type": "object",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["user_id", "store_id"],
+              "properties": {
+                "user_id": { "type": "string", "format": "uuid" },
+                "store_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "delete": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["user_id", "store_id"],
+              "properties": {
+                "user_id": { "type": "string", "format": "uuid" },
+                "store_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          }
+        }
+      },
+      "Rider": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "company_id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "example": "Amit Kumar" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "email": { "type": "string", "format": "email", "nullable": true },
+          "vehicle_type": { "type": "string", "example": "bike" },
+          "vehicle_number": { "type": "string", "example": "KA01AB1234" },
+          "is_active": { "type": "boolean", "example": true },
+          "stores": {
+            "type": "array",
+            "description": "Empty list = Open (company-wide) rider; non-empty = Store-linked rider",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "code": { "type": "string" },
+                "is_active": { "type": "boolean" }
+              }
+            }
+          },
+          "created_on": { "type": "string", "format": "date-time" }
+        }
+      },
+      "RiderCreate": {
+        "type": "object",
+        "required": ["name", "mobile_number", "vehicle_type", "vehicle_number"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 80, "example": "Amit Kumar" },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "email": { "type": "string", "format": "email", "nullable": true },
+          "vehicle_type": { "type": "string", "maxLength": 30, "example": "bike" },
+          "vehicle_number": { "type": "string", "maxLength": 30, "example": "KA01AB1234" },
+          "store_ids": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" },
+            "description": "Omit or pass [] for an Open rider (COMPANY scope only)"
+          }
+        }
+      },
+      "RiderUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "mobile_number": { "type": "string", "example": "+919876543210" },
+          "email": { "type": "string", "format": "email", "nullable": true },
+          "vehicle_type": { "type": "string", "maxLength": 30 },
+          "vehicle_number": { "type": "string", "maxLength": 30 },
+          "is_active": { "type": "boolean" },
+          "store_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+        }
+      },
+      "RiderStoreAssociation": {
+        "type": "object",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["rider_id", "store_id"],
+              "properties": {
+                "rider_id": { "type": "string", "format": "uuid" },
+                "store_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "delete": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["rider_id", "store_id"],
+              "properties": {
+                "rider_id": { "type": "string", "format": "uuid" },
+                "store_id": { "type": "string", "format": "uuid" }
+              }
+            }
+          }
+        }
+      },
+      "AuditLog": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "actor_name": { "type": "string", "nullable": true },
+          "actor_email": { "type": "string", "nullable": true },
+          "actor_role": { "type": "string", "nullable": true },
+          "level": { "type": "string", "enum": ["PLATFORM", "COMPANY"] },
+          "module": { "type": "string", "example": "company" },
+          "action": { "type": "string", "example": "UPDATE_COMPANY" },
+          "outcome": { "type": "string", "enum": ["SUCCESS", "FAILED"] },
+          "failure_stage": { "type": "string", "example": "NONE" },
+          "http_method": { "type": "string", "example": "PATCH" },
+          "endpoint": { "type": "string", "example": "/api/v1/companies/..." },
+          "http_status": { "type": "integer", "example": 200 },
+          "message": { "type": "string" },
+          "created_on": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
