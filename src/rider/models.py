@@ -5,6 +5,7 @@ from src import db, BaseMixin, ReprMixin
 class Rider(BaseMixin, db.Model, ReprMixin):
     __table_args__ = (
         db.UniqueConstraint('company_id', 'mobile_number', name='uq_rider_company_mobile'),
+        db.UniqueConstraint('company_id', 'email', name='uq_rider_company_email')
     )
 
     company_id = db.Column(
