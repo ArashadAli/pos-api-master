@@ -161,7 +161,7 @@ class BaseView(Resource):
             else:
                 record_log(mod, act, 'FAILED', 403, 'Forbidden Permission Denied To Delete Resource', failure_stage='AUTH_OR_PERMISSION', entity_id=slug)
                 return make_response(
-                    jsonify({'error': True, 'message': 'Forbidden Permission Denied To Delete Resource'}), 403)
+                    jsonify({'error': True, 'message': 'Denied To Delete Resource, Role Assigned To User'}), 403)
         record_log(mod, act, 'FAILED', 404, 'Resource not found', failure_stage='NOT_FOUND', entity_id=slug)
         return make_response(jsonify({'error': True, 'message': 'Resource not found'}), 404)
 
