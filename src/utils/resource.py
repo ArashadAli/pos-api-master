@@ -112,8 +112,9 @@ class ModelResource(ABC):
         act = f"UPDATE_{self.model.__name__.upper()}"
         if self.has_change_permission(obj) and obj:
             entity_id = getattr(obj, 'id', None)
-            obj, errors = self.schema(exclude=self.exclude_related_resource).load(request.json, instance=obj,
-                                                                                  partial=True)
+            with db.session.no_autoflush:
+                obj, errors = self.schema(exclude=self.exclude_related_resource).load(request.json, instance=obj,
+                                                                                      partial=True)
             if errors:
                 db.session.rollback()
                 record_log(mod, act, 'FAILED', 400, str(errors), failure_stage='SCHEMA_VALIDATION', entity_id=entity_id)
@@ -124,13 +125,13 @@ class ModelResource(ABC):
                 self.after_object_update(obj)
             except IntegrityError:
                 db.session.rollback()
-                record_log(mod, act, 'FAILED', 400, 'Integrity Error while updating resource', failure_stage='DATABASE', entity_id=obj.id)
-                raise SQLIntegrityError(data={}, message='Integrity Error', operation='Adding Resource',
+                record_log(mod, act, 'FAILED', 400, 'Integrity Error while updating resource', failure_stage='DATABASE', entity_id=entity_id)
+                raise SQLIntegrityError(data={}, message='Duplicate or invalid record.', operation='Updating Resource',
                                         status=400)
             except OperationalError:
                 db.session.rollback()
-                record_log(mod, act, 'FAILED', 400, 'Operational Error while updating resource', failure_stage='DATABASE', entity_id=obj.id)
-                raise SQlOperationalError(data={}, message='Operational Error', operation='Adding Resource',
+                record_log(mod, act, 'FAILED', 400, 'Operational Error while updating resource', failure_stage='DATABASE', entity_id=entity_id)
+                raise SQlOperationalError(data={}, message='Operational Error', operation='Updating Resource',
                                           status=400)
             record_log(mod, act, 'SUCCESS', 200, f"{self.model.__name__} updated successfully", entity_id=obj.id)
             return {'success': True, 'message': 'Updated successfully',
@@ -200,7 +201,7 @@ class ModelResource(ABC):
         except IntegrityError as e:
             db.session.rollback()
             record_log(mod, act, 'FAILED', 400, 'Integrity Error (duplicate or invalid reference)', failure_stage='DATABASE')
-            raise SQLIntegrityError(data=data, message=str(e), operation='Adding Resource', status=400)
+            raise SQLIntegrityError(data={}, message='Duplicate or invalid record.', operation='Adding Resource', status=400)
         except OperationalError:
             db.session.rollback()
             record_log(mod, act, 'FAILED', 400, 'Operational Error while adding resource', failure_stage='DATABASE')
